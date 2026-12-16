@@ -1,0 +1,183 @@
+/* Bureau technique clair, plan de lecture sombre. Pas de polices distantes. */
+.stApp {
+  --ink: #13263a;
+  --muted: #51657b;
+  --line: #dae4ec;
+  --accent: #086b61;
+  --text-selected: #075e56;
+  --field: #f8fafc;
+  --field-line: #879bad;
+  --control-hover: #eaf2f6;
+  --selected: #e4f5ef;
+  --selected-line: #75b5a9;
+  --focus: #138479;
+  color-scheme: light;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  background: #f2f6f9;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stApp [data-testid="stHeader"] {background: transparent; height: 3rem}
+.stApp [data-testid="stMainBlockContainer"] {max-width: 1440px; padding: 3.4rem 4% 2rem}
+.pcb-header {display:flex; align-items:center; gap:14px; margin:0 0 .75rem}
+.pcb-header .mark {
+  display:grid; place-content:center; flex-shrink:0; width:44px; height:44px;
+  color:#b6ffea; background:#0a5b55; border-radius:13px;
+}
+.pcb-header h1, .step h2, .pcb-title {
+  color:var(--ink); letter-spacing:-.035em; line-height:1.2; font-weight:700; padding:0; margin:0;
+}
+.pcb-header h1 {font-size:1.96rem}
+.pcb-header .identity p {
+  margin:0 0 3px; color:#42646c; font:600 .64rem var(--mono); letter-spacing:.13em
+}
+.pcb-header .mark {
+  background:#0d2535; color:#b6ffea; border:1px solid #234658; border-radius:10px;
+  box-shadow:inset 0 -2px 0 #de9d69;
+}
+.board-label {
+  display:inline-block; margin-left:.45rem; border:1px solid #c5d4da; padding:4px 7px;
+  font:600 .73rem var(--mono); color:#345765; border-radius:5px; vertical-align:middle;
+}
+.tagline {font-size:.92rem; color:var(--muted); border-left:1px solid #cad6df; padding-left:1rem}
+.mode {
+  margin-left:auto; padding:6px 12px; border-radius:30px; color:#765013; font-weight:600;
+  font-size:.8rem; background:#fff6e3; border:1px solid #ead8b3; text-align:center;
+}
+.st-key-controls,.st-key-workspace {
+  color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:17px;
+  padding:clamp(15px,1.65vw,25px); box-shadow:0 2px 5px #25374e04;
+}
+.st-key-controls {gap:.8rem}
+/* Les anciens blocs ont une largeur calculée avant le rendu : limiter leurs
+   enfants à la largeur utile, padding de la carte déduit. */
+.stApp div:not([data-testid]):has(> :is(.st-key-controls, .st-key-workspace)) {padding:0; border:0}
+.stApp :is(.st-key-controls, .st-key-workspace) {width:100%; min-width:0; box-sizing:border-box}
+.stApp :is(.st-key-controls, .st-key-workspace) > div,
+.stApp :is(.st-key-controls, .st-key-workspace) :is([data-testid="stHtml"], [data-testid="stSelectbox"],
+  [data-testid="stNumberInput"], [data-testid="stButton"], [data-testid="stDownloadButton"],
+  [data-testid="stPlotlyChart"]) {max-width:100%; min-width:0}
+.step {display:flex; gap:10px; align-items:center}
+.step.second {border-top:1px solid var(--line); padding-top:1.1rem; margin-top:.35rem}
+.step span {
+  color:var(--accent); font:600 .78rem var(--mono); background:#e0f4ef; padding:5px 6px; border-radius:6px;
+}
+.step h2,.pcb-title {font-size:1.15rem}
+/* Streamlit applique aussi son thème aux éléments internes des widgets.
+   Colorer ensemble fond, texte et bordure, même si le thème natif est sombre.
+   Compatibilité BaseWeb (anciennes versions) et React Aria (plus récentes). */
+.stApp [data-testid="stWidgetLabel"] p {color:var(--ink); font-size:.88rem; font-weight:500}
+.stApp :is([data-testid="stTooltipIcon"], [data-testid="stTooltipHoverTarget"], [data-testid="stTooltipHoverTarget"] button, [data-testid="stTooltipHoverTarget"] svg) {
+  color:var(--muted); opacity:1;
+}
+.stApp [data-testid="stTooltipHoverTarget"] svg {stroke:var(--muted)!important}
+.stApp :is([data-baseweb="input"], [data-baseweb="select"]>div, [data-testid="stNumberInputContainer"], [data-testid="stSelectbox"] [role="group"]) {
+  border-radius:9px; border-color:var(--field-line)!important; background-color:var(--field); color:var(--ink)
+}
+.stApp [data-baseweb="base-input"] {
+  background-color:var(--field); color:var(--ink);
+}
+.stApp :is([data-baseweb="input"], [data-baseweb="select"]>div, [data-testid="stNumberInputContainer"], [data-testid="stSelectbox"] [role="group"]):focus-within {
+  outline:2px solid var(--focus); outline-offset:1px
+}
+.stApp input {color:var(--ink); font-variant-numeric:tabular-nums}
+.stApp [data-baseweb="select"] svg {color:var(--muted); fill:currentColor}
+.stApp [data-testid="stSelectbox"] [role="group"] button {color:var(--muted)}
+.stApp [data-testid="stNumberInput"] :is([data-testid="stNumberInputStepDown"],[data-testid="stNumberInputStepUp"]) {
+  color:var(--ink); background-color:var(--field); border-color:var(--field-line);
+}
+.stApp [data-testid="stNumberInput"] button:disabled {
+  color:var(--muted); opacity:.72;
+}
+.stApp [data-testid="stNumberInput"] button:not(:disabled):hover {background-color:var(--control-hover)}
+.stApp :is([data-testid="stButton"], [data-testid="stDownloadButton"]) button[data-testid="stBaseButton-secondary"] {
+  color:var(--ink); background-color:white; border:1px solid var(--field-line); border-radius:9px;
+}
+.stApp :is([data-testid="stButton"], [data-testid="stDownloadButton"]) button[data-testid="stBaseButton-secondary"]:not(:disabled):hover {
+  color:var(--text-selected); background-color:var(--control-hover); border-color:var(--focus);
+}
+.st-key-launch button {
+  min-height:46px; border-radius:10px; color:white; background:var(--accent); border:1px solid var(--accent)
+}
+.st-key-launch button p {font-size:1rem; font-weight:600}
+.st-key-launch button:not(:disabled):hover {background:#04574f; border-color:#04574f; color:#fff}
+.st-key-launch button:disabled {opacity:.55}
+.st-key-reset button {min-height:36px}
+.st-key-reset button p {font-size:.86rem}
+.stApp .st-key-tab :is(button, label[data-baseweb="radio"]) {
+  min-height:38px; color:var(--muted); background-color:white; border-color:var(--field-line);
+}
+.stApp .st-key-tab label[data-baseweb="radio"] p {color:var(--muted)}
+.stApp .st-key-tab label[data-baseweb="radio"]:has(input:checked) p {color:var(--text-selected)}
+.stApp .st-key-tab :is(button, label[data-baseweb="radio"]):hover {
+  color:var(--text-selected); background-color:var(--control-hover); border-color:var(--focus)
+}
+/* Streamlit peut appliquer la couleur de sélection via un style prioritaire. */
+.stApp .st-key-tab :is(button[aria-checked="true"], button[aria-pressed="true"], button[kind*="Active"], label[data-baseweb="radio"]:has(input:checked)) {
+  color:var(--text-selected)!important; background-color:var(--selected)!important;
+  border-color:var(--selected-line)!important;
+}
+.stApp .st-key-tab [data-testid="stRadio"] [role="radiogroup"] {
+  display:flex; gap:0; width:100%; margin:0
+}
+.stApp .st-key-tab label[data-baseweb="radio"] {
+  flex:1; justify-content:center; padding:0 .65rem; margin:0; border:1px solid var(--field-line);
+}
+.stApp .st-key-tab label[data-baseweb="radio"]:first-child {border-radius:9px 0 0 9px}
+.stApp .st-key-tab label[data-baseweb="radio"]:last-child {border-radius:0 9px 9px 0; border-left:0}
+.stApp .st-key-tab label[data-baseweb="radio"] > div:first-child {display:none}
+.stApp :is(.st-key-controls, .st-key-workspace) button:focus-visible,
+.stApp .st-key-tab label[data-baseweb="radio"]:has(input:focus-visible) {
+  outline:2px solid var(--focus); outline-offset:2px;
+}
+.stApp [data-testid="stCheckbox"] label:is([data-baseweb="checkbox"], :has(input[role="switch"])) > div:first-of-type {
+  background-color:#687b8a;
+}
+.stApp [data-testid="stCheckbox"] label:is([data-selected="true"], :has(input:checked, input[aria-checked="true"])) > div:first-of-type {
+  background-color:var(--accent);
+}
+.stApp [data-testid="stCheckbox"] label:is([data-baseweb="checkbox"], :has(input[role="switch"])) > div:first-of-type > div {
+  background-color:#fff;
+}
+.stApp [data-testid="stCheckbox"] label:has(input:focus-visible) > div:first-of-type {
+  outline:2px solid var(--focus); outline-offset:2px;
+}
+.demo-notice {
+  padding:11px 14px; border:1px solid #ebdebf; background:#fffaee; border-radius:10px;
+  color:#6a4b1b; font-size:.825rem; line-height:1.5
+}
+.demo-notice b {display:block; font-size:.87rem; margin-bottom:2px}
+.pcb-metrics {
+  display:grid;grid-template-columns:1.22fr 1fr 1fr 1fr;
+  border-block:1px solid var(--line); padding:16px 0; gap:8px
+}
+.pcb-metrics>div:not(:first-child) {border-left:1px solid var(--line); padding-left:clamp(10px,1.7vw,26px)}
+.pcb-metrics span {display:block; color:var(--muted); font-size:.82rem; margin-bottom:4px}
+.pcb-metrics strong {color:var(--ink); font-size:clamp(1rem,1.5vw,1.35rem); font-weight:650; letter-spacing:-.03em}
+.st-key-workspace iframe {border-radius:13px; vertical-align:top}
+.empty-run {
+  border:1px dashed #91abb6; border-radius:11px; background:#f5f9fa; padding:clamp(20px,4vw,40px);
+}
+.empty-run span {color:#42646c; font:650 .72rem var(--mono); letter-spacing:.1em}
+.empty-run h3 {color:var(--ink); margin:.4rem 0 .3rem; padding:0; font-size:1.2rem}
+.empty-run p {color:var(--muted); margin:0}
+.stApp .pcb-note, .stApp [data-testid="stCaptionContainer"] p {color:var(--muted);line-height:1.45; font-size:.86rem}
+@media (max-width:1100px) {
+  .stApp [data-testid="stMainBlockContainer"] {padding-inline:2.2%}
+  .st-key-controls,.st-key-workspace {padding:15px}
+ }
+@media (max-width:760px) {
+  .tagline {display:none}
+  .st-key-controls [data-testid="stHorizontalBlock"] {flex-flow:row nowrap!important}
+  .st-key-controls [data-testid="stHorizontalBlock"] > :is([data-testid="stColumn"], [data-testid="column"]) {
+    flex:1 1 0!important; min-width:0!important;
+  }
+  .pcb-header {gap:10px}
+  .pcb-header h1 {font-size:1.36rem}
+  .board-label {margin-left:.26rem}
+  .stApp [data-testid="stMainBlockContainer"] {padding-top:2.65rem}
+  .mode {font-size:.72rem; padding:5px 8px}
+  .stApp [data-testid="stMainBlockContainer"] {padding-inline:12px}
+   .pcb-metrics {grid-template-columns:1fr 1fr; row-gap:14px}
+  .pcb-metrics>div:nth-child(odd) {border-left:none; padding-left:0}
+ }

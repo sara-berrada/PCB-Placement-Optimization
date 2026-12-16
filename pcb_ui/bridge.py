@@ -1,0 +1,138 @@
+"""Contrat d'interface avec les modules de l'équipe. Aucun algorithme de placement."""
+
+from __future__ import annotations
+
+import csv
+import io
+import math
+import random
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from threading import Lock
+from typing import Any, Callable
+
+from src.data_loader import load_benchmark
+from src.simulated_annealing import ParamsSA, recuit_simule
+
+ROOT = Path(__file__).resolve().parents[1] / "data" / "raw" / "benchmarks"
+_RANDOM_LOCK = Lock()
+
+
+@dataclass(frozen=True)
+class Services:
+    """Une fonction manquante ne doit jamais être remplacée par un résultat fictif."""
+
+    initial: Callable[[dict, int | None], Any] | None = None
+    neighbor: Callable[[Any, dict], Any] | None = None
+    cost: Callable[[Any, dict], float] | None = None
+    generate: Callable[[int, int], dict] | None = None
+    show: Callable[[dict, Any, Any], None] | None = None
+    positions: Callable[[dict, Any], list[dict]] | None = None
+
+    @property
+    def ready(self) -> bool:
+        return all(callable(f) for f in (self.initial, self.neighbor, self.cost))
+
+
+def catalog(root: Path = ROOT) -> dict[str, Path]:
+    """Retenir uniquement les paires complètes du dépôt, dans l'ordre n10, n30…"""
+    blocks = sorted(root.glob("*/*.block"), key=lambda p: (p.parent.name, len(p.stem), p.stem))
+    return {f"{p.parent.name} · {p.stem}": p for p in blocks if p.with_suffix(".nets").is_file()}
+
+
+def read_instance(block: Path) -> dict:
+    instance = load_benchmark(block, block.with_suffix(".nets"))
+    check_instance(instance)
+    return instance
+
+
+def check_instance(instance: dict) -> None:
+    """Vérifie ce que l'interface consomme, sans imposer de règles de placement."""
+    meta = instance["metadata"]
+    width, height = meta["outline"]
+    components, terminals = instance["components"], instance["terminals"]
+    if not components or width <= 0 or height <= 0:
+        raise ValueError("L’instance doit avoir une surface positive et au moins un composant.")
+    if len(components) != meta["num_blocks"] or len(terminals) != meta["num_terminals"]:
+        raise ValueError("Les effectifs ne correspondent pas aux métadonnées.")
+    for block in components:
+        if min(block["width"], block["height"]) <= 0:
+            raise ValueError("Les dimensions d’un composant sont invalides.")
+    for terminal in terminals:
+        # Les jeux MCNC contiennent des terminaux hors du contour.
+        if not all(math.isfinite(terminal[key]) for key in ("x", "y")):
+            raise ValueError("Coordonnées de terminal invalides.")
+    ids = {block["id"] for block in [*components, *terminals]}
+    if len(ids) != len(components) + len(terminals):
+        raise ValueError("Identifiants de composants ou terminaux en double.")
+    if any(pin not in ids for net in instance["nets"] for pin in net):
+        raise ValueError("Un réseau contient un identifiant inconnu.")
+
+
+def invalid_params(p: ParamsSA) -> str | None:
+    if not 0 < p.alpha < 1 or p.T_min <= 0:
+        return "Il faut 0 < α < 1 et une température minimale positive."
+    if p.T0 is not None and p.T0 <= p.T_min:
+        return "La température initiale doit dépasser la température minimale."
+    if p.iters_palier <= 0 or p.max_iter <= 0:
+        return "Choisis un nombre positif d’itérations."
+    # Le moteur ne contrôle max_iter qu'entre deux paliers.
+    if p.max_iter % p.iters_palier:
+        lower = max(1, p.max_iter // p.iters_palier) * p.iters_palier
+        return f"La limite doit être un multiple du palier. Essaie {lower} itérations."
+    if p.max_iter // p.iters_palier > 50_000:
+        return "Réduis la limite ou augmente le palier pour rester sous 50 000 paliers."
+    return None
+
+
+@contextmanager
+def _random_scope(seed):
+    # Le moteur utilise random.seed() au niveau du processus. Isoler les appels
+    # issus de plusieurs sessions Streamlit et restaurer l'état même sur erreur.
+    with _RANDOM_LOCK:
+        previous = random.getstate()
+        try:
+            random.seed(seed)  # None : nouvelle entropie, même si l’état est restauré.
+            yield
+        finally:
+            random.setstate(previous)
+
+
+def optimize(services: Services, instance: dict, p: ParamsSA) -> tuple[Any, dict]:
+    """Voie PCB stricte : en cas d'échec, ne jamais basculer vers l'exemple."""
+    error = invalid_params(p)
+    if error:
+        raise ValueError(error)
+    if not services.ready:
+        raise RuntimeError("Solution initiale, voisinage et coût PCB requis.")
+    with _random_scope(p.seed):
+        initial = services.initial(instance, p.seed)
+        result = recuit_simule(instance, initial, lambda s: services.neighbor(s, instance), services.cost, p)
+    return initial, result
+
+
+def demonstrate(p: ParamsSA) -> dict:
+    """Exemple numérique du __main__ du moteur, sans instance ni coût PCB."""
+    error = invalid_params(p)
+    if error:
+        raise ValueError(error)
+
+    def perturb(values):
+        candidate = values.copy()
+        candidate[random.randrange(len(values))] += random.uniform(-1, 1)
+        return candidate
+
+    def sum_of_squares(values, _instance):
+        return sum(x * x for x in values)
+
+    with _random_scope(p.seed):
+        return recuit_simule(None, [8., -6., 5., -4., 2.], perturb, sum_of_squares, p)
+
+
+def history_csv(result: dict) -> str:
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=("iter", "T", "cout_courant", "cout_best"))
+    writer.writeheader()
+    writer.writerows(result["historique"])
+    return buffer.getvalue()
