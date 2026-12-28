@@ -1,0 +1,193 @@
+{
+  "format_version": 1,
+  "origin": "Existing GSRC and MCNC .block/.nets benchmark pairs",
+  "cards": [
+    {
+      "id": "GSRC/n10",
+      "card": "GSRC/n10.json",
+      "source_block": "data/raw/benchmarks/GSRC/n10.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n10.nets",
+      "source_block_sha256": "f28f8cd0f087fbeb0df5959e8c719a47515ab725fd05ad4f606865258e17d492",
+      "source_nets_sha256": "8ec44143eab86b64b35892cf2fa7a2b1ffe2cacfa9c6ed33830502988eb616e3",
+      "card_sha256": "b02e12fcefa88ff56062694a1102594e65367c931ddee69398e717e76a0c103a",
+      "components": 10,
+      "terminals": 69,
+      "nets": 118,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "GSRC/n30",
+      "card": "GSRC/n30.json",
+      "source_block": "data/raw/benchmarks/GSRC/n30.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n30.nets",
+      "source_block_sha256": "05fe85f5a290afc26b27184424946551396c4cf06e9e21c8d2f07f8156cc6dbc",
+      "source_nets_sha256": "84108f9b40daf874d3f7f6251da93b2e122e05b122e394b6411af2d9850addfe",
+      "card_sha256": "e794fe623476269bec827d82f1e847731e2d6f07102f3717a3eccc7fd5631cc2",
+      "components": 30,
+      "terminals": 212,
+      "nets": 349,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "GSRC/n50",
+      "card": "GSRC/n50.json",
+      "source_block": "data/raw/benchmarks/GSRC/n50.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n50.nets",
+      "source_block_sha256": "88cc5b392889b2cd766ebc4f323656b3d4879f620b00a65962f0f1ded3439474",
+      "source_nets_sha256": "02b1eb91f5bd689441b375ea12a7b28c18bfb8b2921132cfb68eef9fdb39a84a",
+      "card_sha256": "a97bb8c666b8e8b467f3d8e7bc1f859d13207ba29bc43a98dcb7d4ef17a83fd6",
+      "components": 50,
+      "terminals": 209,
+      "nets": 485,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "GSRC/n100",
+      "card": "GSRC/n100.json",
+      "source_block": "data/raw/benchmarks/GSRC/n100.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n100.nets",
+      "source_block_sha256": "7016ef5ae60fb90a265f1fbcb691d1e0753046dc51325adce6376246601b95e9",
+      "source_nets_sha256": "ceeb8900484a56ea381eca4403a319c572cc4e87a7608743c5c245eb9e42d19e",
+      "card_sha256": "a327981f50dedb4d54c74c7994da8bcc3c497c9a490b2a9fe0ab3fc550caad45",
+      "components": 100,
+      "terminals": 334,
+      "nets": 885,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "GSRC/n200",
+      "card": "GSRC/n200.json",
+      "source_block": "data/raw/benchmarks/GSRC/n200.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n200.nets",
+      "source_block_sha256": "5c50bbafd4053f4b9a70d7019399659a714d6029cec61fdc500ba25d12fe5420",
+      "source_nets_sha256": "a4314445b94a7880fe315fcdf96b6c98d7e76198e78737fa051e0e6e0b7fdd53",
+      "card_sha256": "6c82c8ea4ab710e7c158cf480cf1ee686a19d258e5851a762a08cefad1962d7b",
+      "components": 200,
+      "terminals": 564,
+      "nets": 1585,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "GSRC/n300",
+      "card": "GSRC/n300.json",
+      "source_block": "data/raw/benchmarks/GSRC/n300.block",
+      "source_nets": "data/raw/benchmarks/GSRC/n300.nets",
+      "source_block_sha256": "e0d7f33a07b4cf01916d96252342b4d4212d0516fb683fad40146fbd2933b937",
+      "source_nets_sha256": "31d3b554589b15232d1a678e520f41b293d77c47af349496d3b60fcdb314775e",
+      "card_sha256": "f0f3f7ecb78ea8cc7bd120e646a892db9c5d0c692c0564c88fb7611eddd06d32",
+      "components": 300,
+      "terminals": 569,
+      "nets": 1893,
+      "outline": [
+        800,
+        800
+      ],
+      "terminals_outside_outline": 0
+    },
+    {
+      "id": "MCNC/apte",
+      "card": "MCNC/apte.json",
+      "source_block": "data/raw/benchmarks/MCNC/apte.block",
+      "source_nets": "data/raw/benchmarks/MCNC/apte.nets",
+      "source_block_sha256": "acdd2817a88bd6471923f64bdb368e7fd76e88509c4a3039eb5cd75cebc21563",
+      "source_nets_sha256": "7968298a9925ebe21253642cc3a800f81a5ca80a979ab7c098c54d5d78991393",
+      "card_sha256": "9c965298486dd8661a2f367f7335fa3d13908529ba30e6d5b957fce01c08e2d0",
+      "components": 9,
+      "terminals": 73,
+      "nets": 96,
+      "outline": [
+        11894,
+        6314
+      ],
+      "terminals_outside_outline": 47
+    },
+    {
+      "id": "MCNC/xerox",
+      "card": "MCNC/xerox.json",
+      "source_block": "data/raw/benchmarks/MCNC/xerox.block",
+      "source_nets": "data/raw/benchmarks/MCNC/xerox.nets",
+      "source_block_sha256": "11d8e8eb4995b3d707d7218b79a40ce8b525fc6e010f908ed9e7615ec6e6956a",
+      "source_nets_sha256": "a22c25f4cc4f90ce1ce05a601581269f338bc6ada8a36e2be0bff64ea29efac6",
+      "card_sha256": "372ca9cb8f17ec3c100de6c51fa83c43cbd2efc399f8f7a9566f5e7f9ab29fd0",
+      "components": 10,
+      "terminals": 2,
+      "nets": 182,
+      "outline": [
+        6937,
+        5379
+      ],
+      "terminals_outside_outline": 1
+    },
+    {
+      "id": "MCNC/hp",
+      "card": "MCNC/hp.json",
+      "source_block": "data/raw/benchmarks/MCNC/hp.block",
+      "source_nets": "data/raw/benchmarks/MCNC/hp.nets",
+      "source_block_sha256": "52a7e8e019520f9c7c8ddfcbec850d01e9c79fdec1c706f174283b3f229bd9d3",
+      "source_nets_sha256": "97cd3b843bf16d8eff9bc17e600d08e51c6de467181e4384e5ebfd3dce281a0c",
+      "card_sha256": "e690ec88064fcae1e59422c7a74cfaf91e9381c66421f8e21ae2e05e7bffa173",
+      "components": 11,
+      "terminals": 45,
+      "nets": 70,
+      "outline": [
+        5412,
+        3704
+      ],
+      "terminals_outside_outline": 28
+    },
+    {
+      "id": "MCNC/ami33",
+      "card": "MCNC/ami33.json",
+      "source_block": "data/raw/benchmarks/MCNC/ami33.block",
+      "source_nets": "data/raw/benchmarks/MCNC/ami33.nets",
+      "source_block_sha256": "5e95ab394835151e2d538251142f29bfbdd7032e3c501f345a099bd77373d662",
+      "source_nets_sha256": "be2e6f7c1e8056df46f92dee909fff6873bd6855ff1a7cc14479d9659e3cd963",
+      "card_sha256": "f4fedb029e1adee49555332d213b2a12687c1b7a5f1d0bde58c829a2e32b4e1e",
+      "components": 33,
+      "terminals": 40,
+      "nets": 121,
+      "outline": [
+        1326,
+        1205
+      ],
+      "terminals_outside_outline": 24
+    },
+    {
+      "id": "MCNC/ami49",
+      "card": "MCNC/ami49.json",
+      "source_block": "data/raw/benchmarks/MCNC/ami49.block",
+      "source_nets": "data/raw/benchmarks/MCNC/ami49.nets",
+      "source_block_sha256": "8efc43bd41100580b3239072bbfa9c736f9fefacc46134cb1169f23826a4b35c",
+      "source_nets_sha256": "6f1bab715977f297987a7bae300db5ddb6cb90842cb3ba24d4bf7e7afe077230",
+      "card_sha256": "15df24efd013a7c1a09b509514d24761ca9ab26a71f2e2cb056f23ecf0a3c889",
+      "components": 49,
+      "terminals": 22,
+      "nets": 396,
+      "outline": [
+        5336,
+        7673
+      ],
+      "terminals_outside_outline": 12
+    }
+  ]
+}

@@ -1,0 +1,662 @@
+{
+  "metadata": {
+    "outline": [
+      5412,
+      3704
+    ],
+    "num_blocks": 11,
+    "num_terminals": 45
+  },
+  "components": [
+    {
+      "id": "clkc",
+      "width": 1036,
+      "height": 462
+    },
+    {
+      "id": "clkd",
+      "width": 378,
+      "height": 700
+    },
+    {
+      "id": "cmp1",
+      "width": 980,
+      "height": 210
+    },
+    {
+      "id": "cmp2",
+      "width": 980,
+      "height": 210
+    },
+    {
+      "id": "cmp3",
+      "width": 980,
+      "height": 210
+    },
+    {
+      "id": "cntd",
+      "width": 3304,
+      "height": 546
+    },
+    {
+      "id": "cntu",
+      "width": 3304,
+      "height": 546
+    },
+    {
+      "id": "npd",
+      "width": 2016,
+      "height": 252
+    },
+    {
+      "id": "nps",
+      "width": 3080,
+      "height": 462
+    },
+    {
+      "id": "ppd",
+      "width": 2016,
+      "height": 252
+    },
+    {
+      "id": "pps",
+      "width": 3080,
+      "height": 462
+    }
+  ],
+  "terminals": [
+    {
+      "id": "bu7",
+      "x": 6508,
+      "y": 5880
+    },
+    {
+      "id": "rs2",
+      "x": 6037,
+      "y": 5880
+    },
+    {
+      "id": "mcu",
+      "x": 5057,
+      "y": 5880
+    },
+    {
+      "id": "bu0",
+      "x": 6391,
+      "y": 5880
+    },
+    {
+      "id": "bu1",
+      "x": 4077,
+      "y": 5880
+    },
+    {
+      "id": "bu2",
+      "x": 3764,
+      "y": 5880
+    },
+    {
+      "id": "bu3",
+      "x": 3450,
+      "y": 5880
+    },
+    {
+      "id": "bu4",
+      "x": 2901,
+      "y": 5880
+    },
+    {
+      "id": "bu5",
+      "x": 2588,
+      "y": 5880
+    },
+    {
+      "id": "bu6",
+      "x": 2509,
+      "y": 5880
+    },
+    {
+      "id": "gnd1",
+      "x": 1490,
+      "y": 5880
+    },
+    {
+      "id": "vin1",
+      "x": 1020,
+      "y": 5880
+    },
+    {
+      "id": "mc1",
+      "x": 0,
+      "y": 3881
+    },
+    {
+      "id": "vin",
+      "x": 0,
+      "y": 2940
+    },
+    {
+      "id": "vssa",
+      "x": 0,
+      "y": 2411
+    },
+    {
+      "id": "vdda",
+      "x": 0,
+      "y": 2352
+    },
+    {
+      "id": "busa8",
+      "x": 6900,
+      "y": 3783
+    },
+    {
+      "id": "busa7",
+      "x": 6900,
+      "y": 3744
+    },
+    {
+      "id": "busa6",
+      "x": 6900,
+      "y": 3705
+    },
+    {
+      "id": "busa5",
+      "x": 6900,
+      "y": 3666
+    },
+    {
+      "id": "busa4",
+      "x": 6900,
+      "y": 3626
+    },
+    {
+      "id": "busa3",
+      "x": 6900,
+      "y": 3587
+    },
+    {
+      "id": "busa2",
+      "x": 6900,
+      "y": 3548
+    },
+    {
+      "id": "busa1",
+      "x": 6900,
+      "y": 3509
+    },
+    {
+      "id": "mk1",
+      "x": 6900,
+      "y": 3470
+    },
+    {
+      "id": "vdd",
+      "x": 6900,
+      "y": 2940
+    },
+    {
+      "id": "vss",
+      "x": 6900,
+      "y": 2470
+    },
+    {
+      "id": "mc2",
+      "x": 6900,
+      "y": 2000
+    },
+    {
+      "id": "mk2",
+      "x": 6900,
+      "y": 882
+    },
+    {
+      "id": "mcd",
+      "x": 6272,
+      "y": 0
+    },
+    {
+      "id": "rs1",
+      "x": 5880,
+      "y": 0
+    },
+    {
+      "id": "busb4",
+      "x": 4979,
+      "y": 0
+    },
+    {
+      "id": "busb3",
+      "x": 4940,
+      "y": 0
+    },
+    {
+      "id": "busb2",
+      "x": 4900,
+      "y": 0
+    },
+    {
+      "id": "busb1",
+      "x": 4861,
+      "y": 0
+    },
+    {
+      "id": "b0",
+      "x": 4038,
+      "y": 0
+    },
+    {
+      "id": "b1",
+      "x": 3724,
+      "y": 0
+    },
+    {
+      "id": "b2",
+      "x": 3450,
+      "y": 0
+    },
+    {
+      "id": "b3",
+      "x": 3136,
+      "y": 0
+    },
+    {
+      "id": "b4",
+      "x": 2862,
+      "y": 0
+    },
+    {
+      "id": "b5",
+      "x": 2548,
+      "y": 0
+    },
+    {
+      "id": "b6",
+      "x": 2274,
+      "y": 0
+    },
+    {
+      "id": "b7",
+      "x": 1960,
+      "y": 0
+    },
+    {
+      "id": "gnd2",
+      "x": 980,
+      "y": 0
+    },
+    {
+      "id": "vin2",
+      "x": 510,
+      "y": 0
+    }
+  ],
+  "nets": [
+    [
+      "bu7",
+      "cntu"
+    ],
+    [
+      "cntu",
+      "rs2"
+    ],
+    [
+      "cntu",
+      "mcu"
+    ],
+    [
+      "bu0",
+      "cntu"
+    ],
+    [
+      "bu1",
+      "cntu"
+    ],
+    [
+      "bu2",
+      "cntu"
+    ],
+    [
+      "bu3",
+      "cntu"
+    ],
+    [
+      "bu4",
+      "cntu"
+    ],
+    [
+      "bu5",
+      "cntu"
+    ],
+    [
+      "bu6",
+      "cntu"
+    ],
+    [
+      "busa8",
+      "clkc",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd"
+    ],
+    [
+      "busa7",
+      "clkc",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd"
+    ],
+    [
+      "busa6",
+      "clkc",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd"
+    ],
+    [
+      "busa5",
+      "clkc",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd"
+    ],
+    [
+      "busa4",
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "cntu",
+      "nps"
+    ],
+    [
+      "busa3",
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "cntu",
+      "nps"
+    ],
+    [
+      "busa2",
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "cntu",
+      "nps"
+    ],
+    [
+      "busa1",
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "cntu",
+      "nps"
+    ],
+    [
+      "cntu",
+      "nps"
+    ],
+    [
+      "cntu",
+      "nps"
+    ],
+    [
+      "cntu",
+      "nps"
+    ],
+    [
+      "cntu",
+      "nps"
+    ],
+    [
+      "cntu",
+      "nps"
+    ],
+    [
+      "clkc",
+      "cntd",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd",
+      "pps",
+      "vdd"
+    ],
+    [
+      "cntu",
+      "mk1",
+      "npd",
+      "nps"
+    ],
+    [
+      "clkc",
+      "cntd",
+      "cntu",
+      "npd",
+      "nps",
+      "ppd",
+      "pps",
+      "vss"
+    ],
+    [
+      "clkd",
+      "npd",
+      "nps",
+      "ppd",
+      "pps"
+    ],
+    [
+      "clkd",
+      "npd",
+      "nps",
+      "ppd",
+      "pps"
+    ],
+    [
+      "npd",
+      "nps",
+      "ppd"
+    ],
+    [
+      "gnd1",
+      "nps"
+    ],
+    [
+      "nps",
+      "vin1"
+    ],
+    [
+      "cmp1",
+      "nps"
+    ],
+    [
+      "cmp1",
+      "nps"
+    ],
+    [
+      "busb4",
+      "clkd",
+      "cntd",
+      "pps"
+    ],
+    [
+      "busb3",
+      "clkd",
+      "cntd",
+      "pps"
+    ],
+    [
+      "busb2",
+      "clkd",
+      "cntd",
+      "pps"
+    ],
+    [
+      "busb1",
+      "clkd",
+      "cntd",
+      "pps"
+    ],
+    [
+      "clkd",
+      "mc2"
+    ],
+    [
+      "npd",
+      "ppd",
+      "pps"
+    ],
+    [
+      "cmp2",
+      "npd",
+      "ppd"
+    ],
+    [
+      "cmp2",
+      "npd",
+      "ppd"
+    ],
+    [
+      "cntd",
+      "mk2",
+      "ppd",
+      "pps"
+    ],
+    [
+      "gnd2",
+      "pps"
+    ],
+    [
+      "pps",
+      "vin2"
+    ],
+    [
+      "cmp3",
+      "pps"
+    ],
+    [
+      "cntd",
+      "pps"
+    ],
+    [
+      "cntd",
+      "pps"
+    ],
+    [
+      "cntd",
+      "pps"
+    ],
+    [
+      "cntd",
+      "pps"
+    ],
+    [
+      "cntd",
+      "pps"
+    ],
+    [
+      "cmp3",
+      "pps"
+    ],
+    [
+      "cntd",
+      "rs1"
+    ],
+    [
+      "cntd",
+      "mcd"
+    ],
+    [
+      "b0",
+      "cntd"
+    ],
+    [
+      "b1",
+      "cntd"
+    ],
+    [
+      "b2",
+      "cntd"
+    ],
+    [
+      "b3",
+      "cntd"
+    ],
+    [
+      "b4",
+      "cntd"
+    ],
+    [
+      "b5",
+      "cntd"
+    ],
+    [
+      "b6",
+      "cntd"
+    ],
+    [
+      "b7",
+      "cntd"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "cmp1",
+      "cmp2",
+      "cmp3"
+    ],
+    [
+      "clkc",
+      "mc1"
+    ],
+    [
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "vdda"
+    ],
+    [
+      "cmp1",
+      "cmp2",
+      "cmp3",
+      "vssa"
+    ]
+  ]
+}
