@@ -77,9 +77,10 @@ class EvalConfig:
     wirelength_mode: WirelengthMode = "euclidean"
     enforce_outline: bool = True
     normalize: bool = True
+    lambda_overlap: float = 10.0  # [AJOUT] C2 chevauchement
 
     def __post_init__(self) -> None:
-        for name in ("alpha", "beta", "lambda_outline", "lambda_th", "lambda_cnx"):
+        for name in ("alpha", "beta", "lambda_outline", "lambda_th", "lambda_cnx","lambda_overlap"):  # [AJOUT]
             value = getattr(self, name)
             if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 raise ValueError(f"{name} doit être un nombre fini positif ou nul.")
@@ -116,8 +117,10 @@ class EvaluationResult:
     nb_violations_connexions: int
     est_dans_outline: bool
     est_admissible: bool
+    penalite_chevauchement: float = 0.0  # [AJOUT] aire superposée totale
+    nb_chevauchements: int = 0           # [AJOUT]
 
-
+#ROLE: memorise ce qui ne change pas d une solution a lautre (accelere de le recuit) 
 @dataclass(frozen=True)
 class PreparedInstance:
     """Données pré-extraites d'une instance pour accélérer les évaluations répétées."""
@@ -141,6 +144,7 @@ class PreparedInstance:
 # Utilitaires de validation et d'extraction des données d'instance
 # ---------------------------------------------------------------------------
 
+#ROLE:convertir un nombre et refuse NaN /infini
 def _finite(value: Any, label: str) -> float:
     try:
         number = float(value)
@@ -151,6 +155,7 @@ def _finite(value: Any, label: str) -> float:
     return number
 
 
+#ROLE: lire les dimensions impose de la carte, si elles existemt (les limites pour C1)
 def _extract_outline(instance: Mapping[str, Any]) -> tuple[float, float] | None:
     metadata = instance.get("metadata")
     if not isinstance(metadata, Mapping) or "outline" not in metadata or metadata["outline"] is None:
@@ -164,7 +169,7 @@ def _extract_outline(instance: Mapping[str, Any]) -> tuple[float, float] | None:
         raise ValueError("Les dimensions du contour PCB doivent être strictement positives.")
     return w_pcb, h_pcb
 
-
+# RÔLE : lire une paire (u, v, valeur) sous forme de dict ou de tuple pour C3 et C4
 def _extract_pair_ids(item: Any, label: str) -> tuple[str, str, float | None]:
     """Extrait une paire (u, v) et une éventuelle valeur numérique associée."""
     if isinstance(item, Mapping):
@@ -240,7 +245,7 @@ def _extract_connections_and_nets(
     weighted_pairs = tuple((u, v, w) for (u, v), w in aggregated.items())
     return weighted_pairs, tuple(nets)
 
-
+#lire les paires thermiquement sensibles pour les indiquer a C3
 def _extract_thermal_pairs(
     instance: Mapping[str, Any],
     component_ids: frozenset[str],
@@ -352,7 +357,8 @@ def _normaliser_placement(
     solution_or_placement: Solution | Mapping[str, Any] | Iterable[Mapping[str, Any]],
     instance: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Convertit une ``Solution`` ou un placement brut au format standard de ``decoder``."""
+    """Convertit une ``Solution`` ou un placement brut au format standard de ``decoder``.
+    {positions, width, height, area}."""
     if isinstance(solution_or_placement, Solution):
         return decoder(solution_or_placement, instance)
 
@@ -401,6 +407,7 @@ def _normaliser_placement(
 # Étape 2 : Primitives géométriques, fonction objectif et pénalités
 # ---------------------------------------------------------------------------
 
+# CONTRIBUTION : base des distances d_ij (terme beta et C4).
 def calculer_centres(
     placement: Mapping[str, Any],
     instance: Mapping[str, Any] | None = None,
@@ -515,6 +522,7 @@ def calculer_cout_connexions(
     return total_hpwl, penalite_cnx, nb_violations
 
 
+# CONTRIBUTION : pénalité C3 = somme des max(0, d_th - distance bord à bord).
 def calculer_penalite_thermique(
     positions_map: Mapping[str, Mapping[str, Any]],
     thermal_pairs: Iterable[tuple[str, str, float | None]],
@@ -538,7 +546,25 @@ def calculer_penalite_thermique(
 
     return penalite, nb_violations
 
+# [AJOUT]
+# RÔLE : détecter les composants superposés.
+# CONTRIBUTION : pénalité C2 = somme des aires communes à chaque paire.
+def calculer_penalite_chevauchement(
+    positions: Iterable[Mapping[str, Any]],
+) -> tuple[float, int]:
+    aire, nb = 0.0, 0
+    for a, b in combinations(list(positions), 2):
+        ox = (min(float(a["x"]) + float(a["width"]), float(b["x"]) + float(b["width"]))
+              - max(float(a["x"]), float(b["x"])))
+        oy = (min(float(a["y"]) + float(a["height"]), float(b["y"]) + float(b["height"]))
+              - max(float(a["y"]), float(b["y"])))
+        if ox > _EPSILON and oy > _EPSILON:  # se toucher reste permis
+            aire += ox * oy
+            nb += 1
+    return aire, nb
 
+
+# CONTRIBUTION : pénalité C1 (dépassement en x et en y).
 def calculer_penalite_outline(
     placement: Mapping[str, Any],
     instance: Mapping[str, Any],
@@ -582,6 +608,8 @@ def calculer_penalite_outline(
 # Fonctions principales d'évaluation et point d'entrée du recuit simulé
 # ---------------------------------------------------------------------------
 
+# RÔLE : assembler l'objectif et les quatre pénalités.
+# CONTRIBUTION : c'est ici que la fonction objectif pénalisée est calculée
 def _evaluer_avec_contexte(
     solution_or_placement: Solution | Mapping[str, Any] | Iterable[Mapping[str, Any]],
     instance: Mapping[str, Any],
@@ -624,19 +652,26 @@ def _evaluer_avec_contexte(
         prepared.thermal_pairs,
         default_d_th=d_th,
     )
+    
+    # 3. Chevauchement (C2) [AJOUT]
+    p_ov, nb_ov = calculer_penalite_chevauchement(positions_list)
 
-    # 3. Dépassement du contour PCB (C1)
+    # 4. Dépassement du contour PCB (C1)
     if config.enforce_outline and prepared.outline is not None:
         dep_x, dep_y, p_outline = calculer_penalite_outline(
             placement, instance, outline=prepared.outline
         )
     else:
-        dep_x = dep_y = p_outline = 0.0
+        # [AJOUT] sans contour, x et y doivent quand même être >= 0
+        dep_x = max(0.0, max(-float(p["x"]) for p in positions_list))
+        dep_y = max(0.0, max(-float(p["y"]) for p in positions_list))
+        p_outline = dep_x + dep_y
 
     est_dans_outline = dep_x <= _EPSILON and dep_y <= _EPSILON
-    est_admissible = est_dans_outline and nb_viol_th == 0 and nb_viol_cnx == 0
+    est_admissible = (est_dans_outline and nb_ov == 0  # [AJOUT] nb_ov
+                    and nb_viol_th == 0 and nb_viol_cnx == 0)
 
-    # 4. Combinaison en coût brut F(X) et coût pénalisé F_pen(X)
+    # 5. Combinaison en coût brut F(X) et coût pénalisé F_pen(X)
     if config.normalize:
         surface_term = surface / prepared.area_ref
         wire_ref = (
@@ -650,21 +685,24 @@ def _evaluer_avec_contexte(
             w_pcb, h_pcb = prepared.outline
             p_outline_term = (dep_x / w_pcb) + (dep_y / h_pcb)
         else:
-            p_outline_term = 0.0
-
+            p_outline_term = p_outline / prepared.length_ref  # [AJOUT]
+        p_ov_term = p_ov / prepared.area_ref  # [AJOUT]
         p_th_term = p_th / prepared.length_ref
         p_cnx_term = p_cnx / prepared.length_ref
     else:
         surface_term = surface
         wire_term = dist_cnx
         p_outline_term = p_outline
+        p_ov_term = p_ov  # [AJOUT]
         p_th_term = p_th
         p_cnx_term = p_cnx
 
+    # 6. Coût : objectif, puis objectif + pénalités
     cout_brut = config.alpha * surface_term + config.beta * wire_term
     cout_total = (
         cout_brut
         + config.lambda_outline * p_outline_term
+        + config.lambda_overlap * p_ov_term  # [AJOUT]
         + config.lambda_th * p_th_term
         + config.lambda_cnx * p_cnx_term
     )
@@ -688,9 +726,13 @@ def _evaluer_avec_contexte(
         nb_violations_connexions=nb_viol_cnx,
         est_dans_outline=est_dans_outline,
         est_admissible=est_admissible,
+        penalite_chevauchement=p_ov,  # [AJOUT]
+        nb_chevauchements=nb_ov,      # [AJOUT]
+
     )
 
-
+# RÔLE : évaluer un placement et retourner tous les détails.
+# CONTRIBUTION : utilisée par l'interface et les expériences
 def evaluer_solution(
     solution_or_placement: Solution | Mapping[str, Any] | Iterable[Mapping[str, Any]],
     instance: Mapping[str, Any],
@@ -701,7 +743,7 @@ def evaluer_solution(
     prepared = preparer_instance(instance)
     return _evaluer_avec_contexte(solution_or_placement, instance, prepared, cfg)
 
-
+# RÔLE : retourner un seul nombre à minimiser.
 def cout(
     solution: Solution | Mapping[str, Any] | Iterable[Mapping[str, Any]],
     instance: Mapping[str, Any],
@@ -715,7 +757,8 @@ def cout(
     """
     return evaluer_solution(solution, instance, config).cout_total
 
-
+# RÔLE : créer une version rapide de cout (instance préparée une seule fois).
+# CONTRIBUTION : même coût, calculé plus vite pendant le recuit.
 def creer_fonction_cout(
     config: EvalConfig | None = None,
     *,
