@@ -102,6 +102,8 @@ Tout passe par `render(Services(...))` dans `app.py` :
 | `pcb_ui/workspace.py` | Réglages, lancement et affichage des résultats |
 | `pcb_ui/bridge.py` | Communication avec le moteur et contrôle des paramètres |
 | `pcb_ui/quality.py` | Verdict et tableau de qualité |
+| `pcb_ui/preview.py`, `scene.css`, `scene.js` | Plan de la carte et inventaire |
+| `pcb_ui/style.css`, `.streamlit/config.toml` | Style et thème clair |
 | `src/visualization.py` | Plans des placements et liens entre composants |
 | `src/experiment_metrics.py` | Comptes complémentaires et statistiques entre essais |
 
@@ -121,5 +123,3 @@ Tout passe par `render(Services(...))` dans `app.py` :
   admissibles. Relancer une graine
   remplace l'essai précédent de cette graine. Ce journal n'est pas persisté
   après la fermeture de la session.
-| `pcb_ui/preview.py`, `scene.css`, `scene.js` | Plan de la carte et inventaire |
-| `pcb_ui/style.css`, `.streamlit/config.toml` | Style et thème clair |

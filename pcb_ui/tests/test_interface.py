@@ -133,10 +133,11 @@ def test_app_controls_results_and_reset():
     _rerun(app)
     assert not app.exception and not app.warning
     assert app.session_state["latest"][2]["historique"]
-    assert len(app.get("plotly_chart")) == 1
+    # Convergence, placement initial et placement optimisé.
+    assert len(app.get("plotly_chart")) == 3
     app.toggle(key="temperature").set_value(True)
     _rerun(app)
-    assert not app.exception and len(app.get("plotly_chart")) == 1
+    assert not app.exception and len(app.get("plotly_chart")) == 3
     app.selectbox(key="source").select("MCNC · xerox")
     _rerun(app)
     assert not app.exception and "latest" not in app.session_state
