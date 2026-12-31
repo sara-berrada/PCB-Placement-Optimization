@@ -11,6 +11,10 @@ from pcb_ui.bridge import (
     ParamsSA, Services, catalog, demonstrate, history_csv, invalid_params, optimize, read_instance,
 )
 from pcb_ui.preview import board_svg, check_positions, overview_html
+from pcb_ui.quality import quality_html, quality_rows
+from src.evaluation import EvalConfig, cout, creer_fonction_cout, evaluer_solution
+from src.neighborhood import voisin
+from src.solution import solution_initiale
 
 APP = Path(__file__).resolve().parents[2] / "app.py"
 
@@ -188,3 +192,76 @@ def test_empty_seed_draws_new_entropy(monkeypatch):
     before = random.getstate()
     assert demonstrate(p)["historique"] != demonstrate(p)["historique"]
     assert random.getstate() == before
+
+
+def test_quality_reports_real_measures_and_missing_constraints():
+    instance = read_instance(catalog()["GSRC · n10"])
+    row = [dict(p, x=300 * (i % 5), y=300 * (i // 5)) for i, p in enumerate(instance["components"])]
+    wide = evaluer_solution(row, instance)
+    rows = {r[0]: r for r in quality_rows(instance, wide, wide)}
+    assert rows["Violations thermiques"][2] == rows["Connexions trop longues"][2] == "Non définie"
+    assert rows["Dépassement du contour (x / y)"][4]  # 5 colonnes de 300 dépassent 800
+    assert "Placement non valide" in quality_html(instance, wide, wide)
+
+    # Avec des contraintes définies, les violations sont comptées et signalées.
+    a, b = (p["id"] for p in instance["components"][:2])
+    limited = dict(instance, thermal_pairs=[(a, b)], d_th=5000, d_max=1)
+    result = evaluer_solution(row, limited)
+    rows = {r[0]: r for r in quality_rows(limited, result, result)}
+    assert rows["Violations thermiques"][2].startswith("1 (") and rows["Violations thermiques"][4]
+    assert rows["Connexions trop longues"][4]
+
+
+def test_quality_verdict_names_unchecked_constraints():
+    instance = read_instance(catalog()["GSRC · n10"])
+    best = optimize(Services(solution_initiale, voisin, cout), instance, ParamsSA(seed=42, max_iter=1000))[1]["best"]
+    result = evaluer_solution(best, instance)
+    html = quality_html(instance, result, result)
+    assert result.est_admissible and "Placement valide" in html
+    assert "thermique, longueur maximale" in html
+
+
+def test_app_shows_quality_after_run():
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
+    app.number_input(key="limit").set_value(500)
+    _rerun(app)
+    app.button(key="launch").click()
+    _rerun(app)
+    assert not app.exception and not app.warning
+    assert any("Qualité du placement" in block.proto.body for block in app.get("html"))
+    # Le dessin des placements est réservé au membre 6 (show).
+    assert not any(radio.label == "Placement à afficher" for radio in app.radio)
+
+
+def test_default_weights_match_team_cost():
+    # Les poids par défaut et la version rapide ne changent pas le résultat de l'équipe.
+    instance = read_instance(catalog()["GSRC · n10"])
+    p = ParamsSA(seed=42, max_iter=500)
+    fast = creer_fonction_cout(EvalConfig(), instance=instance)
+    results = [optimize(Services(solution_initiale, voisin, c), instance, p)[1] for c in (cout, fast)]
+    assert results[0]["historique"] == results[1]["historique"]
+
+
+def test_app_weights_reach_engine_and_invalidate_results():
+    app = AppTest.from_file(str(APP), default_timeout=30).run()
+    assert app.number_input(key="w_thermal").disabled and app.number_input(key="w_length").disabled
+    app.number_input(key="limit").set_value(500)
+    app.number_input(key="w_area").set_value(0.)
+    app.number_input(key="w_wire").set_value(1.)
+    _rerun(app)
+    app.button(key="launch").click()
+    _rerun(app)
+    assert not app.exception and not app.error
+    _, initial, result = app.session_state["latest"]
+    instance = read_instance(catalog()["GSRC · n10"])
+    config = EvalConfig(alpha=0., beta=1.)
+    assert result["cout_initial"] == pytest.approx(cout(initial, instance, config))
+    assert result["cout_best"] == pytest.approx(cout(result["best"], instance, config))
+
+    app.number_input(key="w_wire").set_value(0.)
+    _rerun(app)
+    assert "latest" not in app.session_state
+    assert app.error and app.button(key="launch").disabled
+    app.button(key="reset").click()
+    _rerun(app)
+    assert app.number_input(key="w_area").value == EvalConfig().alpha and not app.error

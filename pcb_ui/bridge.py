@@ -13,6 +13,7 @@ from threading import Lock
 from typing import Any, Callable
 
 from src.data_loader import load_benchmark
+from src.evaluation import EvalConfig
 from src.simulated_annealing import ParamsSA, recuit_simule
 
 ROOT = Path(__file__).resolve().parents[1] / "data" / "raw" / "benchmarks"
@@ -29,6 +30,8 @@ class Services:
     generate: Callable[[int, int], dict] | None = None
     show: Callable[[dict, Any, Any], None] | None = None
     positions: Callable[[dict, Any], list[dict]] | None = None
+    evaluate: Callable[[Any, dict], Any] | None = None
+    weighted_cost: Callable[[EvalConfig, dict], Callable[[Any, dict], float]] | None = None
 
     @property
     def ready(self) -> bool:
@@ -83,6 +86,12 @@ def invalid_params(p: ParamsSA) -> str | None:
         return f"La limite doit être un multiple du palier. Essaie {lower} itérations."
     if p.max_iter // p.iters_palier > 50_000:
         return "Réduis la limite ou augmente le palier pour rester sous 50 000 paliers."
+    return None
+
+
+def invalid_weights(config: EvalConfig) -> str | None:
+    if config.alpha == config.beta == 0:
+        return "Donne un poids positif à la surface ou aux connexions."
     return None
 
 
