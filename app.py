@@ -2,8 +2,10 @@
 
 from pcb_ui.bridge import Services
 from pcb_ui.workspace import render
+from src.data_generator import generate_instance
 
 
 if __name__ == "__main__":
-    # Point unique de raccordement aux modules PCB (voir pcb_ui/README.md).
-    render(Services())
+    render(Services(
+        generate=generate_instance
+    ))
