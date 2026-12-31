@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from html import escape
 from inspect import signature as api_signature
 from pathlib import Path
@@ -12,10 +13,11 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from pcb_ui.bridge import (
-    ParamsSA, Services, catalog, check_instance, demonstrate, history_csv,
-    invalid_params, optimize, read_instance,
+    EvalConfig, ParamsSA, Services, catalog, check_instance, demonstrate, history_csv,
+    invalid_params, invalid_weights, optimize, read_instance,
 )
 from pcb_ui.preview import check_positions, overview_html, svg_image
+from pcb_ui.quality import quality_html, unchecked_constraints
 
 
 def _stretch(api, *, legacy=False):
@@ -64,7 +66,8 @@ def _source(services):
             st.error("Instance illisible. Vérifie les fichiers .block et .nets ou change de jeu.")
             return name, None
 
-    count = st.number_input("Composants", 1, 1000, 10, key="count")
+    count = st.number_input("Composants", 10, 300, 10, key="count",
+                            help="Le générateur accepte de 10 à 300 composants.")
     seed = st.number_input("Graine de génération", 0, 2**31 - 1, 42, key="gen_seed")
     if st.button("Générer", **_stretch(st.button, legacy=True)):
         st.session_state.pop("generated", None)
@@ -81,7 +84,8 @@ def _source(services):
 
 
 def _reset():
-    for key in ("alpha", "limit", "plateau", "minimum", "auto", "initial", "seed"):
+    for key in ("alpha", "limit", "plateau", "minimum", "auto", "initial", "seed",
+                "w_area", "w_wire", "w_outline", "w_thermal", "w_length"):
         st.session_state.pop(key, None)
 
 
@@ -106,11 +110,36 @@ def _parameters():
     return ParamsSA(T0=t0, alpha=alpha, iters_palier=plateau, T_min=t_min, max_iter=limit, seed=seed)
 
 
+def _weights(instance):
+    defaults = EvalConfig()
+    st.html('<div class="step second"><span>03</span><h2>Poids du coût</h2></div>')
+    col1, col2 = st.columns(2)
+    area = col1.number_input("Surface", 0., 1000., defaults.alpha, 0.1, format="%.4g", key="w_area",
+                             help="Plus ce poids est grand, plus le placement cherche à être compact.")
+    wire = col2.number_input("Connexions", 0., 1000., defaults.beta, 0.1, format="%.4g", key="w_wire",
+                             help="Plus ce poids est grand, plus les composants reliés sont rapprochés.")
+    missing = unchecked_constraints(instance) if instance else []
+    absent = "Sans effet ici : l’instance ne définit pas cette contrainte."
+    with st.expander("Pénalités"):
+        outline = st.number_input("Dépassement du contour", 0., 1000., defaults.lambda_outline, 1., format="%.4g",
+                                  key="w_outline", help="Coût ajouté quand le placement sort de la carte.")
+        no_heat, no_length = "thermique" in missing, "longueur maximale" in missing
+        thermal = st.number_input("Distance thermique", 0., 1000., defaults.lambda_th, 1., format="%.4g",
+                                  key="w_thermal", disabled=no_heat,
+                                  help=absent if no_heat else "Coût ajouté quand deux composants chauds sont trop proches.")
+        length = st.number_input("Connexion trop longue", 0., 1000., defaults.lambda_cnx, 1., format="%.4g",
+                                 key="w_length", disabled=no_length,
+                                 help=absent if no_length else "Coût ajouté quand une connexion dépasse la longueur maximale.")
+    st.caption("Si tu changes les poids, compare la surface et les connexions, pas les coûts.")
+    return EvalConfig(alpha=area, beta=wire, lambda_outline=outline, lambda_th=thermal, lambda_cnx=length)
+
+
 def _controls(services):
     st.html('<div class="step"><span>01</span><h2>Instance</h2></div>')
     name, instance = _source(services)
     p = _parameters()
-    error = invalid_params(p)
+    weights = _weights(instance) if services.ready and services.weighted_cost else None
+    error = invalid_params(p) or (invalid_weights(weights) if weights else None)
     if error:
         st.error(error)
     if not services.ready:
@@ -123,12 +152,14 @@ def _controls(services):
     st.button("Réinitialiser les paramètres", icon=":material/restart_alt:",
               on_click=_reset, key="reset", **_stretch(st.button, legacy=True))
     signature = (name, hashlib.sha256(json.dumps(instance, sort_keys=True).encode()).hexdigest(),
-                 p, services.ready)
+                 p, weights, services.ready)
     if launch:
         st.session_state.pop("latest", None)
         with st.spinner("Optimisation en cours…" if services.ready else "Essai numérique en cours…"):
             try:
                 if services.ready:
+                    if weights:
+                        services = replace(services, cost=services.weighted_cost(weights, instance))
                     initial, result = optimize(services, instance, p)
                 else:
                     initial, result = None, demonstrate(p)
@@ -210,6 +241,14 @@ def _results(services, instance, p):
     stop = "Limite d’itérations" if result["iterations"] >= p.max_iter else "Température minimale"
     st.html(f'<div class="pcb-note">{stop} atteinte · {len(history)} paliers · '
             f"Température initiale : {history[0]['T']:.5g} · Durée : {result['temps']:.4f} s</div>")
+    if services.ready and services.evaluate:
+        try:
+            details = [services.evaluate(solution, instance) for solution in (initial, result["best"])]
+            quality = quality_html(instance, *details)
+        except Exception as exc:
+            st.warning(f"Qualité du placement indisponible ({type(exc).__name__}).")
+        else:
+            st.html(f'<h2 class="pcb-title">Qualité du placement</h2>{quality}')
     title, choice = st.columns([1.5, 1], vertical_alignment="center")
     title.html('<h2 class="pcb-title">Convergence</h2>')
     temp = choice.toggle("Température", key="temperature")

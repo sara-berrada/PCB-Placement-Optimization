@@ -154,6 +154,22 @@
 .pcb-metrics>div:not(:first-child) {border-left:1px solid var(--line); padding-left:clamp(10px,1.7vw,26px)}
 .pcb-metrics span {display:block; color:var(--muted); font-size:.82rem; margin-bottom:4px}
 .pcb-metrics strong {color:var(--ink); font-size:clamp(1rem,1.5vw,1.35rem); font-weight:650; letter-spacing:-.03em}
+.verdict {
+  display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; margin:.7rem 0 .5rem;
+  padding:10px 14px; border:1px solid; border-radius:10px; font-size:.86rem;
+}
+.verdict.ok {color:var(--text-selected); background:var(--selected); border-color:var(--selected-line)}
+.verdict.ko {color:#8c2f22; background:#fdf0ed; border-color:#e3b3a9}
+.verdict b {font-size:.92rem}
+.quality {overflow-x:auto}
+.stApp .quality table {width:100%; margin:0; border-collapse:collapse; font-size:.88rem; color:var(--ink)}
+.stApp .quality :is(th, td) {
+  padding:8px 10px; border:0; border-bottom:1px solid var(--line); text-align:right; font-weight:500; white-space:nowrap;
+}
+.stApp .quality :is(th:first-child) {text-align:left; padding-left:0}
+.stApp .quality thead th {color:var(--muted); font-size:.8rem}
+.stApp .quality td:nth-child(3) {font-weight:650}
+.stApp .quality .bad :is(th, td:nth-child(3)) {color:#a33424}
 .st-key-workspace iframe {border-radius:13px; vertical-align:top}
 .empty-run {
   border:1px dashed #91abb6; border-radius:11px; background:#f5f9fa; padding:clamp(20px,4vw,40px);
@@ -180,4 +196,8 @@
   .stApp [data-testid="stMainBlockContainer"] {padding-inline:12px}
    .pcb-metrics {grid-template-columns:1fr 1fr; row-gap:14px}
   .pcb-metrics>div:nth-child(odd) {border-left:none; padding-left:0}
+  .stApp .quality table {font-size:.74rem}
+  .stApp .quality thead th {font-size:.7rem}
+  .stApp .quality :is(th, td) {padding:7px 4px}
+  .stApp .quality th:first-child {white-space:normal}
  }
