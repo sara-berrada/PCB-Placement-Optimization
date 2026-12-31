@@ -8,7 +8,7 @@ avec :
 - Membre 2 : ``src.solution.Solution`` et ``src.decoding.decoder`` / ``calculer_depassement``
 - Membre 4 : ``src.simulated_annealing.recuit_simule`` (signature ``cout(solution, instance) -> float``)
 - Membre 5 : ``pcb_ui.bridge.Services(cost=cout)``
-- Membre 7 : ``src.experiment_metrics.ExperimentEvaluator`` (distances euclidiennes et HPWL)
+- Membre 7 : ``src.experiment_metrics.ExperimentEvaluator`` (contrôles complémentaires)
 """
 
 from __future__ import annotations
@@ -204,8 +204,7 @@ def _extract_connections_and_nets(
       les paires et poids explicites ``c_ij`` sont utilisés directement.
     - Sinon, les hypernets de ``instance["nets"]`` (format GSRC / MCNC /
       ``data_generator``) sont décomposés en paires non ordonnées dont la
-      multiplicité devient le poids ``c_ij``. La somme pondérée correspond
-      exactement à ``net_pair_distance`` de ``src.experiment_metrics``.
+      multiplicité devient le poids ``c_ij``.
     """
     raw_nets = instance.get("nets") or ()
     nets: list[tuple[str, ...]] = []

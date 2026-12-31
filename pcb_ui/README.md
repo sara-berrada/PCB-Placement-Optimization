@@ -45,8 +45,11 @@ Lancer les tests :
      dépassement du contour et violations ;
    - la courbe des coûts ou de la température, et son export CSV.
 
-   Le dessin des placements (initial et optimisé) revient au membre 6. Il
-   apparaîtra sous la courbe une fois sa fonction branchée sur `show`.
+   Sous la courbe, deux plans à la même échelle montrent les placements initial
+   et optimisé. Un réseau peut être sélectionné pour voir ses membres et les
+   terminaux fixes peuvent être affichés sur demande. Les traits sont un schéma
+   2D des connexions demandées, pas des pistes de cuivre routées. Les composants
+   de paires thermiques sont colorés en rouge lorsque l'instance en définit.
 
 Changer l'instance ou un réglage efface le dernier résultat. Les coûts obtenus avec
 des poids différents ne se comparent pas : comparer la surface et les connexions.
@@ -70,9 +73,12 @@ Tout passe par `render(Services(...))` dans `app.py` :
 | `cost` | `src.evaluation.cout` | `(solution, instance) -> nombre à minimiser` |
 | `weighted_cost` | `src.evaluation.creer_fonction_cout` | `(EvalConfig, instance) -> fonction de coût` |
 | `evaluate` | `src.evaluation.evaluer_solution` | `(solution, instance) -> EvaluationResult` |
+| `diagnose` | `app.experiment_diagnostics` | `(instance, solution) -> contrôles complémentaires` |
+| `experiment_run` | `app.experiment_run` | `(instance, départ, résultat, nom, graine) -> essai mesuré` |
+| `summarize_runs` | `ExperimentEvaluator.summarize_runs` | `(essais) -> statistiques` |
 | `positions` | non branché | `(instance, solution) -> liste de {id, x, y, width, height}` |
 | `generate` | `src.data_generator.generate_instance` | `(nombre de composants, graine) -> instance` |
-| `show` | non branché, réservé au membre 6 | `(instance, départ, meilleure) -> None` |
+| `show` | `src.visualization.show_placements` | `(instance, départ, meilleure) -> None` |
 
 - `initial`, `neighbor` et `cost` sont obligatoires pour optimiser. Sans eux,
   l'interface revient à un essai numérique du recuit, signalé « Mode démonstration ».
@@ -84,9 +90,9 @@ Tout passe par `render(Services(...))` dans `app.py` :
   num_terminals), `components` (id, width, height), `terminals` (id, x, y) et `nets`.
 - `x` et `y` désignent le coin inférieur gauche, dans le repère des terminaux.
 - `show` reçoit l'instance, la solution initiale et la meilleure solution. La fonction
-  du membre 6 y dessine avec Streamlit ; `src.decoding.positions` lui donne les
-  coordonnées. `positions` active à la place un dessin simple déjà présent dans
-  `preview.py`, volontairement laissé débranché.
+  du membre 6 les décode et les dessine avec Plotly dans Streamlit. Le crochet
+  `positions` reste disponible pour le dessin simple de `preview.py`, sans être
+  branché en parallèle afin d'éviter deux rendus identiques.
 
 ## Fichiers
 
@@ -96,5 +102,24 @@ Tout passe par `render(Services(...))` dans `app.py` :
 | `pcb_ui/workspace.py` | Réglages, lancement et affichage des résultats |
 | `pcb_ui/bridge.py` | Communication avec le moteur et contrôle des paramètres |
 | `pcb_ui/quality.py` | Verdict et tableau de qualité |
+| `src/visualization.py` | Plans des placements et liens entre composants |
+| `src/experiment_metrics.py` | Comptes complémentaires et statistiques entre essais |
+
+## Répartition des mesures
+
+- Déjà affichés par l'interface et le module d'évaluation : coût initial/final,
+  gain, durée, surface, largeur/hauteur, longueur des connexions, dépassement
+  du contour, chevauchements, violations thermiques et connexions trop longues
+  lorsque l'instance définit ces deux dernières contraintes.
+- Complément dans **Exécution** : nombre de composants hors contour
+  et nombre de composants dont les dimensions diffèrent de l'instance source,
+  chacun pour le placement initial et optimisé. Le dépassement existant mesure
+  une distance ; ce nouveau compte indique combien de composants sont touchés.
+- **Exécution** conserve les essais de la session pour une même carte et les
+  mêmes réglages hors graine, puis affiche leur nombre, le coût final moyen,
+  son écart-type, le meilleur coût, la durée moyenne et le taux de placements
+  admissibles. Relancer une graine
+  remplace l'essai précédent de cette graine. Ce journal n'est pas persisté
+  après la fermeture de la session.
 | `pcb_ui/preview.py`, `scene.css`, `scene.js` | Plan de la carte et inventaire |
 | `pcb_ui/style.css`, `.streamlit/config.toml` | Style et thème clair |

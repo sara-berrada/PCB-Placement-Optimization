@@ -1,7 +1,6 @@
-"""Checks for member 7's measurements, independent of an unfinished solver."""
+"""Checks for experiment measurements, independent of the solver."""
 
 import json
-import math
 from pathlib import Path
 
 import pytest
@@ -33,28 +32,14 @@ def placement():
     ]
 
 
-def test_geometry_and_hypernet_distances(card, placement):
+def test_complementary_checks(card, placement):
     measured = ExperimentEvaluator(card).measure_placement(placement)
-    assert measured.width_used == 5
-    assert measured.height_used == 2
-    assert measured.area_used == 10
-    assert measured.component_area == 8
-    assert measured.net_pair_distance == pytest.approx(3 + math.sqrt(2) + math.sqrt(17))
-    assert measured.net_hpwl == 5
-    assert measured.overlap_pairs == 0
     assert measured.outside_components == 0
-    assert measured.geometric_feasible
+    assert measured.dimension_mismatches == 0
 
 
-def test_invalid_geometry_is_measured(card, placement):
+def test_outside_and_dimension_mismatch_are_measured(card, placement):
     evaluator = ExperimentEvaluator(card)
-    touching = [placement[0], dict(placement[1], x=2)]
-    assert evaluator.measure_placement(touching).overlap_pairs == 0
-
-    overlapping = [placement[0], dict(placement[1], x=1)]
-    assert evaluator.measure_placement(overlapping).overlap_pairs == 1
-    assert not evaluator.measure_placement(overlapping).geometric_feasible
-
     outside = [placement[0], dict(placement[1], x=9)]
     assert evaluator.measure_placement(outside).outside_components == 1
 
@@ -76,16 +61,13 @@ def test_run_scores_and_repeated_run_summary(card, placement):
     evaluator = ExperimentEvaluator(card)
     first = evaluator.measure_run(
         placement, placement, scenario_id="test/card", method="SA", seed=1,
-        initial_cost=20, final_cost=12, duration_seconds=2, exact_cost=10,
+        final_cost=12, duration_seconds=2, admissible=True,
     )
     second = evaluator.measure_run(
         placement, placement, scenario_id="test/card", method="SA", seed=2,
-        initial_cost=20, final_cost=10, duration_seconds=4, exact_cost=10,
+        final_cost=10, duration_seconds=4, admissible=False,
     )
-    assert first.improvement_percent == 40
-    assert first.exact_gap == 2
-    assert first.exact_gap_percent == 20
-    assert first.as_row()["final_area_used"] == 10
+    assert first.as_row()["final_outside_components"] == 0
 
     summary, = evaluator.summarize_runs([first, second])
     assert summary.runs == 2
@@ -93,28 +75,22 @@ def test_run_scores_and_repeated_run_summary(card, placement):
     assert summary.std_final_cost == 1
     assert summary.best_final_cost == 10
     assert summary.mean_duration_seconds == 3
-    assert summary.geometric_feasibility_rate == 1
-    assert summary.exact_comparisons == 2
-    assert summary.mean_exact_gap_percent == 10
+    assert summary.admissibility_rate == 0.5
 
 
 def test_saved_benchmark_card_accepts_external_terminals():
     path = ROOT / "data" / "test_cards" / "MCNC" / "apte.json"
     card = json.loads(path.read_text(encoding="utf-8"))
-    evaluator = ExperimentEvaluator(card)
-    assert len(evaluator.terminals) == 73
+    ExperimentEvaluator(card)
     assert any(x < 0 or y < 0 or x > 11894 or y > 6314
-               for x, y in evaluator.terminals.values())
+               for x, y in ((t["x"], t["y"]) for t in card["terminals"]))
 
 
-def test_zero_baseline_has_no_percentage(card, placement):
+def test_one_run_summary(card, placement):
     result = ExperimentEvaluator(card).measure_run(
-        placement, placement, scenario_id="test/card", method="exact", seed=None,
-        initial_cost=0, final_cost=0, duration_seconds=0, exact_cost=0,
+        placement, placement, scenario_id="test/card", method="SA", seed=None,
+        final_cost=0, duration_seconds=0, admissible=True,
     )
-    assert result.improvement_percent is None
-    assert result.exact_gap == 0
-    assert result.exact_gap_percent is None
     summary, = ExperimentEvaluator.summarize_runs([result])
-    assert summary.exact_comparisons == 1
-    assert summary.mean_exact_gap_percent is None
+    assert summary.runs == 1
+    assert summary.std_final_cost == 0

@@ -163,6 +163,12 @@ def _controls(services):
                     initial, result = optimize(services, instance, p)
                 else:
                     initial, result = None, demonstrate(p)
+                if services.ready and services.experiment_run:
+                    record = services.experiment_run(instance, initial, result, name, p.seed)
+                    group = _experiment_group(signature)
+                    runs = st.session_state.setdefault("experiment_runs", {}).setdefault(group, [])
+                    runs[:] = [previous for previous in runs if previous.seed != p.seed]
+                    runs.append(record)
                 st.session_state.latest = (signature, initial, result)
                 st.session_state.tab = "Exécution"
             except Exception as exc:
@@ -173,6 +179,13 @@ def _controls(services):
         st.session_state.tab = "Instance"
         st.caption("Configuration modifiée. Relance le calcul pour actualiser les résultats.")
     return name, instance, p
+
+
+def _experiment_group(signature):
+    """Same card and settings, excluding the random seed."""
+    name, card_hash, params, weights, ready = signature
+    return (name, card_hash, params.T0, params.alpha, params.iters_palier,
+            params.T_min, params.max_iter, repr(weights), ready)
 
 
 def _show_board(document):
@@ -249,6 +262,34 @@ def _results(services, instance, p):
             st.warning(f"Qualité du placement indisponible ({type(exc).__name__}).")
         else:
             st.html(f'<h2 class="pcb-title">Qualité du placement</h2>{quality}')
+    if services.ready and services.diagnose:
+        try:
+            before_check = services.diagnose(instance, initial)
+            after_check = services.diagnose(instance, result["best"])
+        except Exception as exc:
+            st.warning(f"Contrôles complémentaires indisponibles ({type(exc).__name__}).")
+        else:
+            st.html('<h2 class="pcb-title">Contrôles complémentaires</h2>')
+            st.table({
+                "Mesure": ["Composants hors contour", "Dimensions modifiées"],
+                "Initial": [before_check.outside_components, before_check.dimension_mismatches],
+                "Optimisé": [after_check.outside_components, after_check.dimension_mismatches],
+            })
+            st.caption("Le tableau Qualité du placement couvre déjà coût, surface, "
+                       "connexions, chevauchements et autres contraintes définies.")
+    if services.ready and services.summarize_runs:
+        runs = st.session_state.get("experiment_runs", {}).get(_experiment_group(latest[0]), [])
+        if runs:
+            summary = services.summarize_runs(runs)[0]
+            st.html('<h2 class="pcb-title">Statistiques des essais</h2>')
+            _metrics([("Graines testées", summary.runs),
+                      ("Coût final moyen", f"{summary.mean_final_cost:.5g}"),
+                      ("Écart-type", f"{summary.std_final_cost:.5g}"),
+                      ("Meilleur des essais", f"{summary.best_final_cost:.5g}"),
+                      ("Durée moyenne", f"{summary.mean_duration_seconds:.4g} s"),
+                      ("Taux admissible", f"{100 * summary.admissibility_rate:.0f} %")])
+            st.caption("Même carte et mêmes réglages hors graine. Les essais sont conservés "
+                       "dans cette session uniquement ; relancer une graine remplace son essai.")
     title, choice = st.columns([1.5, 1], vertical_alignment="center")
     title.html('<h2 class="pcb-title">Convergence</h2>')
     temp = choice.toggle("Température", key="temperature")

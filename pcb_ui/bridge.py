@@ -32,6 +32,9 @@ class Services:
     positions: Callable[[dict, Any], list[dict]] | None = None
     evaluate: Callable[[Any, dict], Any] | None = None
     weighted_cost: Callable[[EvalConfig, dict], Callable[[Any, dict], float]] | None = None
+    diagnose: Callable[[dict, Any], Any] | None = None
+    experiment_run: Callable[[dict, Any, dict, str, int | None], Any] | None = None
+    summarize_runs: Callable[[list], Any] | None = None
 
     @property
     def ready(self) -> bool:
