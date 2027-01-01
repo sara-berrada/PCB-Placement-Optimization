@@ -40,3 +40,40 @@ def test_solution_invalide():
     )
 
     assert not is_valid(s, instance)
+
+
+def test_initialisation_slacks():
+
+    s = solution_initiale(instance, seed=42)
+
+    ids = {c["id"] for c in instance["components"]}
+
+    assert set(s.slack_x) == ids
+    assert set(s.slack_y) == ids
+
+    assert all(v == 0 for v in s.slack_x.values())
+    assert all(v == 0 for v in s.slack_y.values())
+
+    assert is_valid(s, instance)
+
+
+def test_slack_negatif():
+
+    s = solution_initiale(instance, seed=42)
+
+    c = s.gamma_plus[0]
+    s.slack_x[c] = -5
+
+    assert not is_valid(s, instance)
+
+
+def test_slack_positif():
+
+    s = solution_initiale(instance, seed=42)
+
+    c = s.gamma_plus[0]
+
+    s.slack_x[c] = 3
+    s.slack_y[c] = 4
+
+    assert is_valid(s, instance)

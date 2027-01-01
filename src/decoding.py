@@ -1,4 +1,7 @@
 from src.solution import Solution
+import math
+from collections.abc import Mapping
+from src.solution import Solution
 
 
 def construire_graphes(solution):
@@ -29,11 +32,18 @@ def construire_graphes(solution):
 
     return GH, GV
 
-def plus_long_chemin(graphe, poids, ordre):
+
+def plus_long_chemin(graphe, poids, ordre, slack=None):
+
+    if slack is None:
+        slack = {}
 
     distances = {c: 0 for c in graphe}
 
     for u in ordre:
+
+        # Ajouter l'espacement propre au composant
+        distances[u] += slack.get(u, 0)
 
         for v in graphe[u]:
 
@@ -58,8 +68,21 @@ def decoder(solution, instance):
         for c in instance["components"]
     }
 
-    x = plus_long_chemin(GH, largeurs, solution.gamma_plus)
-    y = plus_long_chemin(GV, hauteurs, solution.gamma_minus)
+    # Positions horizontales
+    x = plus_long_chemin(
+        GH,
+        largeurs,
+        solution.gamma_plus,
+        solution.slack_x
+    )
+
+    # Positions verticales
+    y = plus_long_chemin(
+        GV,
+        hauteurs,
+        solution.gamma_minus,
+        solution.slack_y
+    )
 
     positions = []
 
@@ -74,6 +97,7 @@ def decoder(solution, instance):
         })
 
     W = max(x[c] + largeurs[c] for c in x)
+
     H = max(y[c] + hauteurs[c] for c in y)
 
     return {
@@ -92,6 +116,7 @@ def est_faisable(placement, instance):
 
     return W <= W_pcb and H <= H_pcb
 
+
 def calculer_depassement(placement, instance):
 
     W_pcb, H_pcb = instance["metadata"]["outline"]
@@ -100,6 +125,7 @@ def calculer_depassement(placement, instance):
     depassement_y = max(0, placement["height"] - H_pcb)
 
     return depassement_x, depassement_y
+
 
 def positions(instance, solution):
 

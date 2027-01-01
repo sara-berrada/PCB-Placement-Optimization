@@ -1,5 +1,6 @@
 import json
 import pytest
+import random
 
 from collections import Counter
 
@@ -88,3 +89,35 @@ def test_json_export(tmp_path):
         loaded = json.load(file)
 
     assert loaded == instance
+
+
+def test_different_seeds():
+
+    instance1 = generate_instance(75, 42)
+    instance2 = generate_instance(75, 43)
+
+    assert instance1 != instance2
+
+
+def test_independance_random_global():
+
+    random.seed(10)
+
+    instance1 = generate_instance(75, 42)
+
+    random.seed(999)
+
+    instance2 = generate_instance(75, 42)
+
+    assert instance1 == instance2
+
+def test_random_state_preserved():
+
+    etat_avant = random.getstate()
+
+    generate_instance(75, 42)
+
+    etat_apres = random.getstate()
+
+    assert etat_avant == etat_apres
+    

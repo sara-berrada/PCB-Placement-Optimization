@@ -116,3 +116,117 @@ def test_absence_chevauchement():
             )
 
             assert sans_chevauchement
+
+
+
+def test_sans_contrainte_thermique():
+
+    s = creer_solution()
+
+    ancien = decoder(s, instance)
+
+    nouvelle_instance = {
+        **instance,
+        "thermal_pairs": [],
+        "d_th": 10
+    }
+
+    nouveau = decoder(s, nouvelle_instance)
+
+    assert ancien == nouveau
+
+
+def test_decoder_slack_horizontal():
+
+    inst = {
+        "metadata": {"outline": [20, 20]},
+        "components": [
+            {"id": "A", "width": 4, "height": 2},
+            {"id": "B", "width": 2, "height": 2}
+        ]
+    }
+
+    s = Solution(
+        ["A", "B"],
+        ["A", "B"],
+        slack_x={"B": 3}
+    )
+
+    placement = decoder(s, inst)
+
+    pos = {
+        c["id"]: c for c in placement["positions"]
+    }
+
+    assert pos["A"]["x"] == 0
+    assert pos["B"]["x"] == 7
+
+    assert placement["width"] == 9
+
+def test_decoder_placement_diagonal():
+
+    inst = {
+        "metadata": {"outline": [20, 20]},
+        "components": [
+            {"id": "A", "width": 2, "height": 2},
+            {"id": "B", "width": 2, "height": 2}
+        ]
+    }
+
+    s = Solution(
+        ["A", "B"],
+        ["A", "B"],
+        slack_x={"B": 3},
+        slack_y={"B": 6}
+    )
+
+    placement = decoder(s, inst)
+
+    pos = {
+        c["id"]: c for c in placement["positions"]
+    }
+
+    assert pos["A"]["x"] == 0
+    assert pos["A"]["y"] == 0
+
+    assert pos["B"]["x"] == 5
+    assert pos["B"]["y"] == 6
+
+    gx = pos["B"]["x"] - (
+        pos["A"]["x"] + pos["A"]["width"]
+    )
+
+    gy = pos["B"]["y"] - (
+        pos["A"]["y"] + pos["A"]["height"]
+    )
+
+    distance = (gx**2 + gy**2)**0.5
+
+    assert gx == 3
+    assert gy == 4
+    assert distance == 5
+
+def test_non_chevauchement_avec_slacks():
+
+    for seed in range(100):
+
+        s = solution_initiale(instance, seed)
+
+        for c in s.gamma_plus:
+            s.slack_x[c] = 2
+            s.slack_y[c] = 3
+
+        placement = decoder(s, instance)
+
+        for a, b in combinations(
+            placement["positions"], 2
+        ):
+
+            sans_chevauchement = (
+                a["x"] + a["width"] <= b["x"]
+                or b["x"] + b["width"] <= a["x"]
+                or a["y"] + a["height"] <= b["y"]
+                or b["y"] + b["height"] <= a["y"]
+            )
+
+            assert sans_chevauchement

@@ -255,17 +255,26 @@ def generate_nets(components, terminals, n_nets, seed=42):
     return nets
 def generate_instance(n_components, seed=42):
 
+    # Générateur principal de l'instance
+    rng = random.Random(seed)
+
+    # Génération de graines indépendantes
+    seed_components = rng.getrandbits(64)
+    seed_terminals = rng.getrandbits(64)
+    seed_nets = rng.getrandbits(64)
+
     params = calibrate(n_components)
 
     components = generate_components(
-        n_components, seed
+        n_components,
+        seed_components
     )
 
     outline = generate_outline(
-        components, params["occupation"]
+        components,
+        params["occupation"]
     )
 
-    # Garantir suffisamment de positions sur le contour
     side = max(
         outline[0],
         math.ceil(params["n_terminals"] / 4)
@@ -274,11 +283,16 @@ def generate_instance(n_components, seed=42):
     outline = [side, side]
 
     terminals = generate_terminals(
-        params["n_terminals"], outline, seed
+        params["n_terminals"],
+        outline,
+        seed_terminals
     )
 
     nets = generate_nets(
-        components, terminals, params["n_nets"], seed
+        components,
+        terminals,
+        params["n_nets"],
+        seed_nets
     )
 
     return {
@@ -291,7 +305,6 @@ def generate_instance(n_components, seed=42):
         "terminals": terminals,
         "nets": nets
     }
-
 
 def save_instance(instance, file_path):
 

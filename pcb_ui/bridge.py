@@ -25,7 +25,7 @@ class Services:
     """Une fonction manquante ne doit jamais être remplacée par un résultat fictif."""
 
     initial: Callable[[dict, int | None], Any] | None = None
-    neighbor: Callable[[Any, dict], Any] | None = None
+    neighbor: Callable[..., Any] | None = None
     cost: Callable[[Any, dict], float] | None = None
     generate: Callable[[int, int], dict] | None = None
     show: Callable[[dict, Any, Any], None] | None = None
@@ -111,16 +111,47 @@ def _random_scope(seed):
             random.setstate(previous)
 
 
-def optimize(services: Services, instance: dict, p: ParamsSA) -> tuple[Any, dict]:
-    """Voie PCB stricte : en cas d'échec, ne jamais basculer vers l'exemple."""
+def optimize(
+    services: Services,
+    instance: dict,
+    p: ParamsSA
+) -> tuple[Any, dict]:
+
     error = invalid_params(p)
+
     if error:
         raise ValueError(error)
+
     if not services.ready:
-        raise RuntimeError("Solution initiale, voisinage et coût PCB requis.")
+        raise RuntimeError(
+            "Solution initiale, voisinage et coût PCB requis."
+        )
+
+    # Générateur indépendant du voisinage
+    rng_voisin = random.Random(
+        f"{p.seed}:voisinage"
+        if p.seed is not None
+        else None
+    )
+
     with _random_scope(p.seed):
-        initial = services.initial(instance, p.seed)
-        result = recuit_simule(instance, initial, lambda s: services.neighbor(s, instance), services.cost, p)
+
+        # Génération de la solution initiale
+        initial = services.initial(
+            instance, p.seed
+        )
+
+        # Exécution du recuit simulé
+        result = recuit_simule(
+            instance,
+            initial,
+            lambda s: services.neighbor(
+                s, instance, rng=rng_voisin
+            ),
+            services.cost,
+            p
+        )
+
     return initial, result
 
 
