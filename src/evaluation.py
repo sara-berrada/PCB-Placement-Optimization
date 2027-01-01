@@ -403,28 +403,45 @@ def preparer_instance(instance: Mapping[str, Any]) -> PreparedInstance:
 # ---------------------------------------------------------------------------
 
 def _normaliser_placement(
-    solution_or_placement: Solution | Mapping[str, Any] | Iterable[Mapping[str, Any]],
+    solution_or_placement: Solution | Mapping[str, Any]
+    | Iterable[Mapping[str, Any]],
     instance: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Convertit une ``Solution`` ou un placement brut au format standard de ``decoder``.
-    {positions, width, height, area}."""
+    """Convertit une Solution ou un placement brut
+    au format standard de decoder.
+    """
+
     if isinstance(solution_or_placement, Solution):
         return decoder(solution_or_placement, instance)
 
     if isinstance(solution_or_placement, Mapping) and "positions" in solution_or_placement:
+
         raw_positions = list(solution_or_placement["positions"])
+
         if not raw_positions:
             raise ValueError("Le placement ne contient aucune position.")
+
         width = solution_or_placement.get("width")
         height = solution_or_placement.get("height")
+
         if width is None:
-            width = max(0.0, max((float(p["x"]) + float(p["width"]) for p in raw_positions), default=0.0))
+            width = max(0.0, max(
+                (float(p["x"]) + float(p["width"]) for p in raw_positions),
+                default=0.0
+            ))
+
         if height is None:
-            height = max(0.0, max((float(p["y"]) + float(p["height"]) for p in raw_positions), default=0.0))
+            height = max(0.0, max(
+                (float(p["y"]) + float(p["height"]) for p in raw_positions),
+                default=0.0
+            ))
+
         width = _finite(width, "placement.width")
         height = _finite(height, "placement.height")
+
         area = solution_or_placement.get("area")
         area = width * height if area is None else _finite(area, "placement.area")
+
         return {
             "positions": raw_positions,
             "width": width,
@@ -432,13 +449,25 @@ def _normaliser_placement(
             "area": area,
         }
 
-    # Accepte directement une liste de dicts {id, x, y, width, height} (format Membre 5 / Membre 7)
     if isinstance(solution_or_placement, Iterable) and not isinstance(solution_or_placement, (str, bytes)):
+
         raw_positions = list(solution_or_placement)
+
         if not raw_positions:
             raise ValueError("La liste de positions est vide.")
-        width = max(0.0, max((_finite(p["x"], "x") + _finite(p["width"], "width") for p in raw_positions), default=0.0))
-        height = max(0.0, max((_finite(p["y"], "y") + _finite(p["height"], "height") for p in raw_positions), default=0.0))
+
+        width = max(0.0, max(
+            (_finite(p["x"], "x") + _finite(p["width"], "width")
+             for p in raw_positions),
+            default=0.0
+        ))
+
+        height = max(0.0, max(
+            (_finite(p["y"], "y") + _finite(p["height"], "height")
+             for p in raw_positions),
+            default=0.0
+        ))
+
         return {
             "positions": raw_positions,
             "width": width,
@@ -447,7 +476,8 @@ def _normaliser_placement(
         }
 
     raise TypeError(
-        "solution_or_placement doit être une Solution, un dict retourné par decoder(), "
+        "solution_or_placement doit être une Solution, "
+        "un dict retourné par decoder(), "
         "ou un itérable de dictionnaires de positions."
     )
 
@@ -678,7 +708,10 @@ def _evaluer_avec_contexte(
     *,
     verifier_chevauchement: bool = True,
 ) -> EvaluationResult:
-    placement = _normaliser_placement(solution_or_placement, instance)
+    placement = _normaliser_placement(
+    solution_or_placement,
+    instance
+)
     positions_list = placement["positions"]
     positions_map = {str(p["id"]): p for p in positions_list}
 

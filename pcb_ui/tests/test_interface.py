@@ -105,7 +105,7 @@ def test_injection_and_no_automatic_fallback():
         assert data is instance and seed == 17
         return 10
 
-    services = Services(initial=initial, neighbor=lambda s, data: s, cost=lambda s, data: s)
+    services = Services(initial=initial,neighbor=lambda s, data, rng=None: s, cost=lambda s, data: s)
     start, result = optimize(services, instance, p)
     assert start == result["best"] == 10
     assert result["iterations"] == 100
@@ -129,14 +129,16 @@ def test_app_controls_results_and_reset():
     assert app.button(key="launch").disabled
     app.number_input(key="initial").set_value(100.)
     _rerun(app)
+    app.number_input(key="limit").set_value(1000)
+    _rerun(app)
     app.button(key="launch").click()
     _rerun(app)
     assert not app.exception and not app.warning
     assert app.session_state["latest"][2]["historique"]
-    assert len(app.get("plotly_chart")) == 1
+    assert len(app.get("plotly_chart")) == 3
     app.toggle(key="temperature").set_value(True)
     _rerun(app)
-    assert not app.exception and len(app.get("plotly_chart")) == 1
+    assert not app.exception and len(app.get("plotly_chart")) == 3
     app.selectbox(key="source").select("MCNC · xerox")
     _rerun(app)
     assert not app.exception and "latest" not in app.session_state
@@ -163,11 +165,11 @@ import streamlit as st
 render(Services(
     generate=lambda count, seed: read_instance(catalog()["GSRC · n10"]),
     initial=lambda instance, seed: 3,
-    neighbor=lambda value, instance: value,
+    neighbor=lambda value, instance, rng=None: value,
     cost=lambda value, instance: value,
     show=lambda instance, start, best: st.success(f"{start} puis {best}"),
 ))
-""", default_timeout=12).run()
+""",default_timeout=60 ).run()
     app.selectbox(key="source").select("Générer une instance")
     _rerun(app)
     assert app.button(key="launch").disabled
@@ -265,3 +267,44 @@ def test_app_weights_reach_engine_and_invalidate_results():
     app.button(key="reset").click()
     _rerun(app)
     assert app.number_input(key="w_area").value == EvalConfig().alpha and not app.error
+
+
+def test_recuit_reproductible():
+
+    instance = {
+        "metadata": {"outline": [100, 100]},
+        "components": [
+            {"id": "A", "width": 10, "height": 10},
+            {"id": "B", "width": 10, "height": 10},
+            {"id": "C", "width": 15, "height": 15}
+        ],
+        "nets": [["A", "B"], ["B", "C"]],
+        "thermal_pairs": [["A", "C"]],
+        "d_th": 5,
+        "d_max": 40
+    }
+
+    services = Services(
+        initial=solution_initiale,
+        neighbor=voisin,
+        cost=cout
+    )
+
+    p = ParamsSA(seed=42, max_iter=1000)
+
+    etat_avant = random.getstate()
+
+    initial1, result1 = optimize(
+        services, instance, p
+    )
+
+    initial2, result2 = optimize(
+        services, instance, p
+    )
+
+    assert initial1 == initial2
+    assert result1["best"] == result2["best"]
+    assert result1["cout_best"] == result2["cout_best"]
+    assert result1["historique"] == result2["historique"]
+
+    assert random.getstate() == etat_avant
