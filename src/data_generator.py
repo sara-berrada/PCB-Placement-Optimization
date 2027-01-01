@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 from src.data_loader import load_benchmark
+from src.constraint_generator import generate_constraints
 import json
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -262,6 +263,7 @@ def generate_instance(n_components, seed=42):
     seed_components = rng.getrandbits(64)
     seed_terminals = rng.getrandbits(64)
     seed_nets = rng.getrandbits(64)
+    seed_constraints = rng.getrandbits(64)
 
     params = calibrate(n_components)
 
@@ -295,16 +297,32 @@ def generate_instance(n_components, seed=42):
         seed_nets
     )
 
-    return {
+    instance = {
         "metadata": {
             "outline": outline,
             "num_blocks": len(components),
-            "num_terminals": len(terminals)
+            "num_terminals": len(terminals),
+            "seed": seed,
+            "constraints_origin": "synthetic_reference_v1",
+            "thermal_ratio": 0.10,
+            "thermal_coefficient": 0.25
         },
         "components": components,
         "terminals": terminals,
         "nets": nets
     }
+
+    instance.update(
+        generate_constraints(
+            instance,
+            seed=seed_constraints,
+            ratio=0.10,
+            k_th=0.25
+        )
+    )
+
+    return instance
+
 
 def save_instance(instance, file_path):
 
