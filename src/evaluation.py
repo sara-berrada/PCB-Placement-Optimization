@@ -26,6 +26,11 @@ from src.solution import Solution
 _EPSILON = 1e-9
 
 WirelengthMode = Literal["euclidean", "hpwl"]
+ConstraintStatus = Literal["respectee", "violee", "non_definie"]
+
+STATUT_RESPECTEE: ConstraintStatus = "respectee"
+STATUT_VIOLEE: ConstraintStatus = "violee"
+STATUT_NON_DEFINIE: ConstraintStatus = "non_definie"
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,8 @@ class EvalConfig:
         Poids de la longueur pondérée des connexions.
     lambda_outline : float
         Coefficient de pénalisation en cas de dépassement du contour PCB (C1).
+    lambda_overlap : float
+        Coefficient de pénalisation en cas de chevauchement entre composants (C2).
     lambda_th : float
         Coefficient de pénalisation des violations thermiques bord-à-bord (C3).
     lambda_cnx : float
@@ -77,10 +84,10 @@ class EvalConfig:
     wirelength_mode: WirelengthMode = "euclidean"
     enforce_outline: bool = True
     normalize: bool = True
-    lambda_overlap: float = 10.0  # [AJOUT] C2 chevauchement
+    lambda_overlap: float = 10.0
 
     def __post_init__(self) -> None:
-        for name in ("alpha", "beta", "lambda_outline", "lambda_th", "lambda_cnx","lambda_overlap"):  # [AJOUT]
+        for name in ("alpha", "beta", "lambda_outline", "lambda_th", "lambda_cnx", "lambda_overlap"):
             value = getattr(self, name)
             if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 raise ValueError(f"{name} doit être un nombre fini positif ou nul.")
@@ -117,10 +124,53 @@ class EvaluationResult:
     nb_violations_connexions: int
     est_dans_outline: bool
     est_admissible: bool
-    penalite_chevauchement: float = 0.0  # [AJOUT] aire superposée totale
-    nb_chevauchements: int = 0           # [AJOUT]
+    penalite_chevauchement: float = 0.0
+    nb_chevauchements: int = 0
+    statut_c1_contour: ConstraintStatus = STATUT_NON_DEFINIE
+    statut_c2_chevauchement: ConstraintStatus = STATUT_RESPECTEE
+    statut_c3_thermique: ConstraintStatus = STATUT_NON_DEFINIE
+    statut_c4_connexion: ConstraintStatus = STATUT_NON_DEFINIE
 
-#ROLE: memorise ce qui ne change pas d une solution a lautre (accelere de le recuit) 
+    @property
+    def statuts_contraintes(self) -> dict[str, ConstraintStatus]:
+        """Retourne le statut ('respectee', 'violee', 'non_definie') de chaque contrainte."""
+        return {
+            "contour": self.statut_c1_contour,
+            "chevauchement": self.statut_c2_chevauchement,
+            "thermique": self.statut_c3_thermique,
+            "connexion": self.statut_c4_connexion,
+        }
+
+    @property
+    def contraintes_respectees(self) -> tuple[str, ...]:
+        """Contraintes effectivement définies et respectées."""
+        return tuple(
+            nom for nom, statut in self.statuts_contraintes.items()
+            if statut == STATUT_RESPECTEE
+        )
+
+    @property
+    def contraintes_violees(self) -> tuple[str, ...]:
+        """Contraintes violées par le placement."""
+        return tuple(
+            nom for nom, statut in self.statuts_contraintes.items()
+            if statut == STATUT_VIOLEE
+        )
+
+    @property
+    def contraintes_non_definies(self) -> tuple[str, ...]:
+        """Contraintes absentes de l'instance ou désactivées dans la configuration."""
+        return tuple(
+            nom for nom, statut in self.statuts_contraintes.items()
+            if statut == STATUT_NON_DEFINIE
+        )
+
+    @property
+    def toutes_contraintes_definies(self) -> bool:
+        """True si C1 (contour), C2, C3 et C4 sont toutes définies et évaluées."""
+        return not self.contraintes_non_definies
+
+# RÔLE : mémorise ce qui ne change pas d'une solution à l'autre (accélère le recuit).
 @dataclass(frozen=True)
 class PreparedInstance:
     """Données pré-extraites d'une instance pour accélérer les évaluations répétées."""
@@ -144,7 +194,7 @@ class PreparedInstance:
 # Utilitaires de validation et d'extraction des données d'instance
 # ---------------------------------------------------------------------------
 
-#ROLE:convertir un nombre et refuse NaN /infini
+# RÔLE : convertir un nombre et refuser NaN / infini.
 def _finite(value: Any, label: str) -> float:
     try:
         number = float(value)
@@ -155,7 +205,7 @@ def _finite(value: Any, label: str) -> float:
     return number
 
 
-#ROLE: lire les dimensions impose de la carte, si elles existemt (les limites pour C1)
+# RÔLE : lire les dimensions imposées de la carte, si elles existent (limites C1).
 def _extract_outline(instance: Mapping[str, Any]) -> tuple[float, float] | None:
     metadata = instance.get("metadata")
     if not isinstance(metadata, Mapping) or "outline" not in metadata or metadata["outline"] is None:
@@ -244,7 +294,7 @@ def _extract_connections_and_nets(
     weighted_pairs = tuple((u, v, w) for (u, v), w in aggregated.items())
     return weighted_pairs, tuple(nets)
 
-#lire les paires thermiquement sensibles pour les indiquer a C3
+# RÔLE : lire les paires thermiquement sensibles pour la contrainte C3.
 def _extract_thermal_pairs(
     instance: Mapping[str, Any],
     component_ids: frozenset[str],
@@ -545,21 +595,32 @@ def calculer_penalite_thermique(
 
     return penalite, nb_violations
 
-# [AJOUT]
 # RÔLE : détecter les composants superposés.
 # CONTRIBUTION : pénalité C2 = somme des aires communes à chaque paire.
 def calculer_penalite_chevauchement(
     positions: Iterable[Mapping[str, Any]],
 ) -> tuple[float, int]:
-    aire, nb = 0.0, 0
-    for a, b in combinations(list(positions), 2):
-        ox = (min(float(a["x"]) + float(a["width"]), float(b["x"]) + float(b["width"]))
-              - max(float(a["x"]), float(b["x"])))
-        oy = (min(float(a["y"]) + float(a["height"]), float(b["y"]) + float(b["height"]))
-              - max(float(a["y"]), float(b["y"])))
-        if ox > _EPSILON and oy > _EPSILON:  # se toucher reste permis
-            aire += ox * oy
-            nb += 1
+    """Calcule l'aire totale de chevauchement et le nombre de paires en conflit (C2).
+
+    Les composants dont les bords se touchent sans aire commune restent autorisés.
+    """
+    boxes = [
+        (x := float(p["x"]), y := float(p["y"]), x + float(p["width"]), y + float(p["height"]))
+        for p in positions
+    ]
+    aire = 0.0
+    nb = 0
+    n = len(boxes)
+    for i in range(n):
+        ax1, ay1, ax2, ay2 = boxes[i]
+        for j in range(i + 1, n):
+            bx1, by1, bx2, by2 = boxes[j]
+            ox = (ax2 if ax2 < bx2 else bx2) - (ax1 if ax1 > bx1 else bx1)
+            if ox > _EPSILON:
+                oy = (ay2 if ay2 < by2 else by2) - (ay1 if ay1 > by1 else by1)
+                if oy > _EPSILON:
+                    aire += ox * oy
+                    nb += 1
     return aire, nb
 
 
@@ -614,6 +675,8 @@ def _evaluer_avec_contexte(
     instance: Mapping[str, Any],
     prepared: PreparedInstance,
     config: EvalConfig,
+    *,
+    verifier_chevauchement: bool = True,
 ) -> EvaluationResult:
     placement = _normaliser_placement(solution_or_placement, instance)
     positions_list = placement["positions"]
@@ -652,8 +715,12 @@ def _evaluer_avec_contexte(
         default_d_th=d_th,
     )
     
-    # 3. Chevauchement (C2) [AJOUT]
-    p_ov, nb_ov = calculer_penalite_chevauchement(positions_list)
+    # 3. Chevauchement (C2) : ignoré uniquement dans la boucle rapide du recuit
+    #    pour une Solution Sequence Pair (qui garantit l'absence de chevauchement).
+    if verifier_chevauchement:
+        p_ov, nb_ov = calculer_penalite_chevauchement(positions_list)
+    else:
+        p_ov, nb_ov = 0.0, 0
 
     # 4. Dépassement du contour PCB (C1)
     if config.enforce_outline and prepared.outline is not None:
@@ -661,14 +728,41 @@ def _evaluer_avec_contexte(
             placement, instance, outline=prepared.outline
         )
     else:
-        # [AJOUT] sans contour, x et y doivent quand même être >= 0
+        # Sans contour fixe, les coordonnées doivent tout de même rester >= 0
         dep_x = max(0.0, max(-float(p["x"]) for p in positions_list))
         dep_y = max(0.0, max(-float(p["y"]) for p in positions_list))
         p_outline = dep_x + dep_y
 
     est_dans_outline = dep_x <= _EPSILON and dep_y <= _EPSILON
-    est_admissible = (est_dans_outline and nb_ov == 0  # [AJOUT] nb_ov
-                    and nb_viol_th == 0 and nb_viol_cnx == 0)
+    est_admissible = (
+        est_dans_outline and nb_ov == 0 and nb_viol_th == 0 and nb_viol_cnx == 0
+    )
+
+    # Statut explicite de chaque contrainte : respectee / violee / non_definie
+    contour_defini = config.enforce_outline and prepared.outline is not None
+    if not est_dans_outline:
+        statut_c1: ConstraintStatus = STATUT_VIOLEE
+    elif contour_defini:
+        statut_c1 = STATUT_RESPECTEE
+    else:
+        statut_c1 = STATUT_NON_DEFINIE
+
+    statut_c2: ConstraintStatus = STATUT_RESPECTEE if nb_ov == 0 else STATUT_VIOLEE
+
+    nb_paires_th_actives = sum(
+        1 for _, _, pair_d_th in prepared.thermal_pairs
+        if (d_th if pair_d_th is None else pair_d_th) > 0
+    )
+    if nb_paires_th_actives == 0:
+        statut_c3: ConstraintStatus = STATUT_NON_DEFINIE
+    else:
+        statut_c3 = STATUT_RESPECTEE if nb_viol_th == 0 else STATUT_VIOLEE
+
+    c4_definie = d_max is not None and len(prepared.weighted_pairs) > 0
+    if not c4_definie:
+        statut_c4: ConstraintStatus = STATUT_NON_DEFINIE
+    else:
+        statut_c4 = STATUT_RESPECTEE if nb_viol_cnx == 0 else STATUT_VIOLEE
 
     # 5. Combinaison en coût brut F(X) et coût pénalisé F_pen(X)
     if config.normalize:
@@ -684,15 +778,15 @@ def _evaluer_avec_contexte(
             w_pcb, h_pcb = prepared.outline
             p_outline_term = (dep_x / w_pcb) + (dep_y / h_pcb)
         else:
-            p_outline_term = p_outline / prepared.length_ref  # [AJOUT]
-        p_ov_term = p_ov / prepared.area_ref  # [AJOUT]
+            p_outline_term = p_outline / prepared.length_ref
+        p_ov_term = p_ov / prepared.area_ref
         p_th_term = p_th / prepared.length_ref
         p_cnx_term = p_cnx / prepared.length_ref
     else:
         surface_term = surface
         wire_term = dist_cnx
         p_outline_term = p_outline
-        p_ov_term = p_ov  # [AJOUT]
+        p_ov_term = p_ov
         p_th_term = p_th
         p_cnx_term = p_cnx
 
@@ -701,7 +795,7 @@ def _evaluer_avec_contexte(
     cout_total = (
         cout_brut
         + config.lambda_outline * p_outline_term
-        + config.lambda_overlap * p_ov_term  # [AJOUT]
+        + config.lambda_overlap * p_ov_term
         + config.lambda_th * p_th_term
         + config.lambda_cnx * p_cnx_term
     )
@@ -725,9 +819,12 @@ def _evaluer_avec_contexte(
         nb_violations_connexions=nb_viol_cnx,
         est_dans_outline=est_dans_outline,
         est_admissible=est_admissible,
-        penalite_chevauchement=p_ov,  # [AJOUT]
-        nb_chevauchements=nb_ov,      # [AJOUT]
-
+        penalite_chevauchement=p_ov,
+        nb_chevauchements=nb_ov,
+        statut_c1_contour=statut_c1,
+        statut_c2_chevauchement=statut_c2,
+        statut_c3_thermique=statut_c3,
+        statut_c4_connexion=statut_c4,
     )
 
 # RÔLE : évaluer un placement et retourner tous les détails.
@@ -740,7 +837,13 @@ def evaluer_solution(
     """Évalue complètement une solution ou un placement PCB et retourne tous les détails."""
     cfg = config or EvalConfig()
     prepared = preparer_instance(instance)
-    return _evaluer_avec_contexte(solution_or_placement, instance, prepared, cfg)
+    return _evaluer_avec_contexte(
+        solution_or_placement,
+        instance,
+        prepared,
+        cfg,
+        verifier_chevauchement=True,
+    )
 
 # RÔLE : retourner un seul nombre à minimiser.
 def cout(
@@ -754,7 +857,15 @@ def cout(
     - ``recuit_simule(instance, sol0, voisin, cout, p)`` (Membre 4)
     - ``Services(cost=cout)`` dans ``pcb_ui.bridge`` (Membre 5)
     """
-    return evaluer_solution(solution, instance, config).cout_total
+    cfg = config or EvalConfig()
+    prepared = preparer_instance(instance)
+    return _evaluer_avec_contexte(
+        solution,
+        instance,
+        prepared,
+        cfg,
+        verifier_chevauchement=not isinstance(solution, Solution),
+    ).cout_total
 
 # RÔLE : créer une version rapide de cout (instance préparée une seule fois).
 # CONTRIBUTION : même coût, calculé plus vite pendant le recuit.
@@ -771,13 +882,19 @@ def creer_fonction_cout(
     """
     cfg = config or EvalConfig()
     if instance is None:
-        return lambda sol, inst: evaluer_solution(sol, inst, cfg).cout_total
+        return lambda sol, inst: cout(sol, inst, cfg)
 
     prepared = preparer_instance(instance)
     expected_instance = instance
 
     def _cout_rapide(sol: Any, inst: Mapping[str, Any]) -> float:
         ctx = prepared if inst is expected_instance else preparer_instance(inst)
-        return _evaluer_avec_contexte(sol, inst, ctx, cfg).cout_total
+        return _evaluer_avec_contexte(
+            sol,
+            inst,
+            ctx,
+            cfg,
+            verifier_chevauchement=not isinstance(sol, Solution),
+        ).cout_total
 
     return _cout_rapide
