@@ -12,8 +12,11 @@ from pcb_ui.bridge import (
 )
 from pcb_ui.preview import board_svg, check_positions, overview_html
 from pcb_ui.quality import quality_html, quality_rows
+from pcb_ui.workspace import _sample
+from src.data_generator import generate_instance
 from src.evaluation import EvalConfig, cout, creer_fonction_cout, evaluer_solution
 from src.neighborhood import voisin
+from src.simulated_annealing import recuit_simule
 from src.solution import solution_initiale
 
 APP = Path(__file__).resolve().parents[2] / "app.py"
@@ -75,13 +78,26 @@ def test_unavailable_instance(tmp_path):
 
 
 @pytest.mark.parametrize("params", [
-    ParamsSA(alpha=1), ParamsSA(alpha=0), ParamsSA(T0=.001), ParamsSA(T_min=0),
-    ParamsSA(iters_palier=0), ParamsSA(max_iter=99), ParamsSA(iters_palier=1),
+    ParamsSA(T0=.001), ParamsSA(iters_palier=1),
 ])
 def test_reject_inconsistent_parameters(params):
     assert invalid_params(params)
     with pytest.raises(ValueError):
         demonstrate(params)
+
+
+@pytest.mark.parametrize("values", [
+    {"alpha": 1}, {"alpha": 0}, {"T_min": 0}, {"iters_palier": 0}, {"max_iter": 0},
+])
+def test_engine_rejects_out_of_range_parameters(values):
+    with pytest.raises(ValueError):
+        ParamsSA(**values)
+
+
+def test_limit_inside_a_plateau_is_respected():
+    p = ParamsSA(seed=1, max_iter=150)
+    assert invalid_params(p) is None
+    assert demonstrate(p)["iterations"] == 150
 
 
 def test_repeatable_demo_and_export():
@@ -92,7 +108,9 @@ def test_repeatable_demo_and_export():
     assert result["historique"] == demonstrate(p)["historique"]
     assert result["iterations"] == 1000
     assert result["cout_best"] <= result["cout_initial"]
-    assert len(history_csv(result).splitlines()) == 11
+    lines = history_csv(result).splitlines()
+    assert lines[0] == "iter,T,cout_courant,cout_best_global,cout_best_admissible,accepte"
+    assert len(lines) == 1001  # en-tête, puis une ligne par itération
 
 
 def test_injection_and_no_automatic_fallback():
@@ -111,16 +129,42 @@ def test_injection_and_no_automatic_fallback():
     assert result["iterations"] == 100
 
 
+def test_admissible_placement_is_kept_without_changing_the_engine_result():
+    instance = generate_instance(10, 42)
+    p = ParamsSA(seed=42, max_iter=5000)
+    fast = creer_fonction_cout(instance=instance)
+    blind = optimize(Services(solution_initiale, voisin, fast), instance, p)[1]
+    assert not evaluer_solution(blind["best"], instance).est_admissible
+
+    start, result = optimize(
+        Services(solution_initiale, voisin, fast, evaluate=evaluer_solution), instance, p)
+    assert evaluer_solution(result["best"], instance).est_admissible
+    # Le raccourci de bridge.py doit donner le même résultat qu'un contrôle systématique.
+    direct = recuit_simule(instance, start, voisin, fast, p,
+                           lambda s, i: evaluer_solution(s, i).est_admissible)
+    for key in ("best", "cout_best", "best_global", "historique"):
+        assert result[key] == direct[key]
+
+
+def test_chart_sampling_keeps_both_ends():
+    for size in (1, 1999, 2000, 2001, 100_000):
+        history = [{"iter": i + 1} for i in range(size)]
+        rows = _sample(history)
+        assert len(rows) <= 2001
+        assert rows[0] is history[0] and rows[-1] is history[-1]
+        assert len({r["iter"] for r in rows}) == len(rows)
+
+
 def test_app_controls_results_and_reset():
     app = AppTest.from_file(str(APP), default_timeout=12).run()
     assert not app.exception
     assert app.selectbox(key="source").value == "GSRC · n10"
-    app.number_input(key="limit").set_value(101)
+    app.number_input(key="plateau").set_value(1)  # plus de 50 000 paliers
     _rerun(app)
     assert app.error and app.button(key="launch").disabled
     app.button(key="reset").click()
     _rerun(app)
-    assert app.number_input(key="limit").value == 100_000
+    assert app.number_input(key="plateau").value == 100
     assert not app.error
     app.toggle(key="auto").set_value(False)
     _rerun(app)
@@ -158,12 +202,13 @@ def test_no_iterations():
 
 def test_injected_generation_and_placement_path():
     # Services locaux de test : le vrai module de génération n'est pas requis.
+    # Script en ASCII : AppTest l'écrit avec l'encodage du système (cp1252 sous Windows).
     app = AppTest.from_string("""
 from pcb_ui.workspace import render
 from pcb_ui.bridge import Services, catalog, read_instance
 import streamlit as st
 render(Services(
-    generate=lambda count, seed: read_instance(catalog()["GSRC · n10"]),
+    generate=lambda count, seed: read_instance(catalog()["GSRC \\u00b7 n10"]),
     initial=lambda instance, seed: 3,
     neighbor=lambda value, instance, rng=None: value,
     cost=lambda value, instance: value,
