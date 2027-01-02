@@ -77,16 +77,9 @@ def check_instance(instance: dict) -> None:
 
 
 def invalid_params(p: ParamsSA) -> str | None:
-    if not 0 < p.alpha < 1 or p.T_min <= 0:
-        return "Il faut 0 < α < 1 et une température minimale positive."
+    # ParamsSA refuse déjà lui-même les valeurs hors domaine (α, T_min, palier, limite).
     if p.T0 is not None and p.T0 <= p.T_min:
         return "La température initiale doit dépasser la température minimale."
-    if p.iters_palier <= 0 or p.max_iter <= 0:
-        return "Choisis un nombre positif d’itérations."
-    # Le moteur ne contrôle max_iter qu'entre deux paliers.
-    if p.max_iter % p.iters_palier:
-        lower = max(1, p.max_iter // p.iters_palier) * p.iters_palier
-        return f"La limite doit être un multiple du palier. Essaie {lower} itérations."
     if p.max_iter // p.iters_palier > 50_000:
         return "Réduis la limite ou augmente le palier pour rester sous 50 000 paliers."
     return None
@@ -100,8 +93,8 @@ def invalid_weights(config: EvalConfig) -> str | None:
 
 @contextmanager
 def _random_scope(seed):
-    # Le moteur utilise random.seed() au niveau du processus. Isoler les appels
-    # issus de plusieurs sessions Streamlit et restaurer l'état même sur erreur.
+    # Le moteur a ses propres générateurs, mais un service peut utiliser le module
+    # random global : isoler les sessions Streamlit et restaurer l'état même sur erreur.
     with _RANDOM_LOCK:
         previous = random.getstate()
         try:
@@ -109,6 +102,35 @@ def _random_scope(seed):
             yield
         finally:
             random.setstate(previous)
+
+
+def _admissibility(services: Services):
+    """Coût et contrôle d'admissibilité à passer au moteur.
+
+    Le moteur contrôle chaque candidat, mais n'utilise la réponse que si son coût
+    bat le meilleur coût admissible. L'évaluation complète, lente, est donc évitée
+    dans les autres cas, sans changer le résultat.
+    """
+    if not services.evaluate:
+        return services.cost, None
+    last, last_cost, best = None, math.inf, math.inf
+
+    def cost(solution, instance):
+        nonlocal last, last_cost
+        last, last_cost = solution, services.cost(solution, instance)
+        return last_cost
+
+    def admissible(solution, instance):
+        nonlocal best
+        known = solution is last
+        if known and last_cost >= best:
+            return False
+        valid = services.evaluate(solution, instance).est_admissible
+        if valid and known:
+            best = last_cost
+        return valid
+
+    return cost, admissible
 
 
 def optimize(
@@ -127,12 +149,7 @@ def optimize(
             "Solution initiale, voisinage et coût PCB requis."
         )
 
-    # Générateur indépendant du voisinage
-    rng_voisin = random.Random(
-        f"{p.seed}:voisinage"
-        if p.seed is not None
-        else None
-    )
+    cost, admissible = _admissibility(services)
 
     with _random_scope(p.seed):
 
@@ -145,11 +162,10 @@ def optimize(
         result = recuit_simule(
             instance,
             initial,
-            lambda s: services.neighbor(
-                s, instance, rng=rng_voisin
-            ),
-            services.cost,
-            p
+            services.neighbor,
+            cost,
+            p,
+            admissible
         )
 
     return initial, result
@@ -161,9 +177,9 @@ def demonstrate(p: ParamsSA) -> dict:
     if error:
         raise ValueError(error)
 
-    def perturb(values):
+    def perturb(values, _instance, rng):
         candidate = values.copy()
-        candidate[random.randrange(len(values))] += random.uniform(-1, 1)
+        candidate[rng.randrange(len(values))] += rng.uniform(-1, 1)
         return candidate
 
     def sum_of_squares(values, _instance):
@@ -175,7 +191,8 @@ def demonstrate(p: ParamsSA) -> dict:
 
 def history_csv(result: dict) -> str:
     buffer = io.StringIO()
-    writer = csv.DictWriter(buffer, fieldnames=("iter", "T", "cout_courant", "cout_best"))
+    writer = csv.DictWriter(buffer, fieldnames=(
+        "iter", "T", "cout_courant", "cout_best_global", "cout_best_admissible", "accepte"))
     writer.writeheader()
     writer.writerows(result["historique"])
     return buffer.getvalue()

@@ -104,7 +104,7 @@ def _parameters():
     plateau = col1.number_input("Itér. / palier", 1, 100_000, defaults.iters_palier, key="plateau",
                                 help="Nombre d’essais avant de refroidir.")
     limit = col2.number_input("Limite d’itér.", 1, 1_000_000, defaults.max_iter, 100, key="limit",
-                              help="Un multiple du nombre d’itérations par palier.")
+                              help="Le calcul s’arrête à cette limite, même au milieu d’un palier.")
     seed = st.number_input("Graine aléatoire", 0, 2**31 - 1, 42, key="seed",
                            help="Garde cette graine pour reproduire l’essai. Change-la pour explorer une autre trajectoire.")
     return ParamsSA(T0=t0, alpha=alpha, iters_palier=plateau, T_min=t_min, max_iter=limit, seed=seed)
@@ -206,17 +206,27 @@ def _inspect(instance):
             'Les gabarits restent dans l’inventaire tant que le moteur ne fournit pas leurs positions.</div>')
 
 
+def _sample(history, size=2000):
+    """Le moteur écrit une ligne par itération : alléger la courbe, garder la dernière."""
+    step = -(-len(history) // size)
+    rows = history[::step]
+    return rows if rows[-1] is history[-1] else [*rows, history[-1]]
+
+
 def _chart(history, temperature, start):
+    history = _sample(history)
     fig = go.Figure()
     iterations = [row["iter"] for row in history]
     series = [("T", "Température", "#2567b6")] if temperature else [
-        ("cout_courant", "Coût courant", "#6e8098"), ("cout_best", "Meilleur coût", "#08786e")]
+        ("cout_courant", "Coût courant", "#6e8098"), ("cout_best_global", "Meilleur coût", "#08786e")]
+    if not temperature and history[-1]["cout_best_admissible"] is not None:
+        series.append(("cout_best_admissible", "Meilleur coût valide", "#b2712d"))
     for key, label, color in series:
-        # Les coûts initiaux sont connus à l’itération 0 ; T est relevée par palier.
+        # Les coûts initiaux sont connus à l’itération 0, sauf la validité du départ.
         values = [row[key] for row in history]
         fig.add_trace(go.Scatter(
             x=iterations if temperature else [0, *iterations],
-            y=values if temperature else [start, *values], name=label,
+            y=values if temperature else [None if key == "cout_best_admissible" else start, *values], name=label,
             mode="lines" if len(history) > 1 else "markers",
             line=dict(color=color, width=1.6 if key == "cout_courant" else 2.8,
                       dash="dot" if key == "cout_courant" else "solid"),
@@ -245,14 +255,16 @@ def _results(services, instance, p):
                 'des carrés de cinq nombres. Cette exécution ne traite pas la carte sélectionnée.</div>')
     start, best = result["cout_initial"], result["cout_best"]
     gain = f"{100 * (start - best) / abs(start):.4f} %" if start else "Non défini"
-    _metrics([("Coût initial", f"{start:.5g}"), ("Meilleur coût", f"{best:.5g}"),
+    best_label = "Meilleur coût valide" if result["best_admissible"] is not None else "Meilleur coût"
+    _metrics([("Coût initial", f"{start:.5g}"), (best_label, f"{best:.5g}"),
               ("Gain", gain), ("Itérations", f"{result['iterations']:,}".replace(",", " "))])
     history = result["historique"]
     if not history:
         st.warning("Aucun palier exécuté. Diminue la température minimale ou fixe une température initiale supérieure.")
         return
+    plateaus = -(-len(history) // p.iters_palier)
     stop = "Limite d’itérations" if result["iterations"] >= p.max_iter else "Température minimale"
-    st.html(f'<div class="pcb-note">{stop} atteinte · {len(history)} paliers · '
+    st.html(f'<div class="pcb-note">{stop} atteinte · {plateaus} paliers · '
             f"Température initiale : {history[0]['T']:.5g} · Durée : {result['temps']:.4f} s</div>")
     if services.ready and services.evaluate:
         try:
